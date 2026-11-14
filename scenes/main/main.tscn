@@ -7,12 +7,22 @@
 [ext_resource type="Script" path="res://scripts/input/mouse_capture_controller.gd" id="5_mouse"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="6_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/debug_overlay.tscn" id="7_overlay"]
+[ext_resource type="Script" path="res://scripts/effects/shot_effects.gd" id="8_fx"]
+[ext_resource type="Resource" path="res://resources/configuration/shot_effects_config.tres" id="9_fx_cfg"]
+[ext_resource type="Material" path="res://assets/materials/tracer.tres" id="10_tracer"]
+[ext_resource type="Material" path="res://assets/materials/impact.tres" id="11_impact"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_game")
 level_scene = ExtResource("2_level")
 
 [node name="World" type="Node3D" parent="."]
+
+[node name="ShotEffects" type="Node3D" parent="World"]
+script = ExtResource("8_fx")
+config = ExtResource("9_fx_cfg")
+tracer_material = ExtResource("10_tracer")
+impact_material = ExtResource("11_impact")
 
 [node name="PlayerSpawner" type="Node" parent="." node_paths=PackedStringArray("spawn_parent")]
 script = ExtResource("3_spawner")

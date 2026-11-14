@@ -73,6 +73,16 @@ func get_camera() -> Camera3D:
 	return _camera
 
 
+## Crosshair ray origin: the camera position as last rendered.
+func get_aim_origin() -> Vector3:
+	return _camera.global_position
+
+
+## Crosshair ray direction (unit): the camera's forward vector, i.e. screen centre.
+func get_aim_direction() -> Vector3:
+	return -_camera.global_basis.z.normalized()
+
+
 func _desired_pivot() -> Vector3:
 	var height: float = config.pivot_height_at(_aim_weight)
 	if _target.is_crouched():

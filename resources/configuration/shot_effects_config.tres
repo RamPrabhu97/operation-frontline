@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="ShotEffectsConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/effects/shot_effects_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")

@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/ui/ammo_hud.gd" id="1_ammo"]
+
 [node name="HUD" type="CanvasLayer"]
 
 [node name="Crosshair" type="Control" parent="."]
@@ -28,3 +30,53 @@ offset_right = 1.0
 offset_bottom = 9.0
 mouse_filter = 2
 color = Color(1, 1, 1, 0.85)
+
+[node name="AmmoHud" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -110.0
+offset_right = -24.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("1_ammo")
+
+[node name="Panel" type="VBoxContainer" parent="AmmoHud"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+alignment = 2
+
+[node name="Status" type="Label" parent="AmmoHud/Panel"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.2, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+text = "RELOADING"
+horizontal_alignment = 2
+
+[node name="Weapon" type="Label" parent="AmmoHud/Panel"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 2
+
+[node name="Ammo" type="Label" parent="AmmoHud/Panel"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 30
+horizontal_alignment = 2

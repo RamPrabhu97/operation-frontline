@@ -32,6 +32,8 @@ const MAX_SUPPORTED_RPM: float = 1800.0
 @export var muzzle_offset: Vector3 = Vector3(0.25, 1.4, -0.45)
 ## Length of the placeholder box mesh (presentation only).
 @export var visual_length: float = 0.3
+## Width and height of the placeholder box mesh (presentation only).
+@export var visual_width: float = 0.08
 
 
 func shot_interval() -> float:

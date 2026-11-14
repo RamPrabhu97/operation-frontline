@@ -1,9 +1,9 @@
 class_name GameManager
 extends Node
 ## Session bootstrap: loads the level, spawns the local player at the level's
-## PlayerSpawn marker and connects the client-side UI. Match rules, teams and
-## networking will attach here in later phases. It also dispatches resolved hits
-## to hit objects (the future damage-application point).
+## PlayerSpawn marker and connects the client-side UI and shot effects. Match
+## rules, teams and networking attach here in later phases. It also dispatches
+## resolved hits to hit objects (the future damage-application point).
 
 const SPAWN_MARKER_NAME: String = "PlayerSpawn"
 
@@ -15,6 +15,8 @@ var local_player: Player
 @onready var _world: Node3D = $World
 @onready var _spawner: PlayerSpawner = $PlayerSpawner
 @onready var _debug_overlay: DebugOverlay = $DebugOverlay
+@onready var _shot_effects: ShotEffects = $World/ShotEffects
+@onready var _ammo_hud: AmmoHud = $HUD/AmmoHud
 
 
 func _ready() -> void:
@@ -36,6 +38,9 @@ func _ready() -> void:
 
 func _on_player_spawned(player: Player) -> void:
 	player.shot_resolved.connect(_dispatch_hit)
+	player.shot_resolved.connect(_shot_effects.show_shot)
+	if player.is_local:
+		_ammo_hud.set_player(player)
 
 
 ## Tells the hit object about an accepted hit. Nothing is applied here in Phase 2;

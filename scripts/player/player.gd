@@ -137,3 +137,7 @@ func _setup_weapons() -> void:
 	_weapons = PlayerWeapons.new(self, peer_id, definitions, movement_config, camera_config)
 	_weapons.weapon_event.connect(weapon_event.emit)
 	_weapons.shot_resolved.connect(shot_resolved.emit)
+	var weapon_visual: WeaponVisual = _visual.get_node_or_null("WeaponVisual") as WeaponVisual
+	if weapon_visual != null:
+		weapon_visual.setup(_weapons.inventory)
+		weapon_event.connect(weapon_visual.on_weapon_event)

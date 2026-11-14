@@ -10,6 +10,8 @@
 [ext_resource type="Material" path="res://assets/materials/player_marker.tres" id="8_marker_mat"]
 [ext_resource type="Resource" path="res://resources/weapons/rifle.tres" id="9_rifle"]
 [ext_resource type="Resource" path="res://resources/weapons/pistol.tres" id="10_pistol"]
+[ext_resource type="Script" path="res://scripts/player/weapon_visual.gd" id="11_wvis"]
+[ext_resource type="Material" path="res://assets/materials/weapon.tres" id="12_wmat"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -51,15 +53,21 @@ cast_shadow = 0
 mesh = SubResource("BoxMesh_facing")
 surface_material_override/0 = ExtResource("8_marker_mat")
 
+[node name="WeaponVisual" type="MeshInstance3D" parent="Visual"]
+cast_shadow = 0
+material_override = ExtResource("12_wmat")
+script = ExtResource("11_wvis")
+
 [node name="LocalControl" type="Node" parent="."]
 
 [node name="LookInput" type="Node" parent="LocalControl"]
 script = ExtResource("4_look")
 camera_config = ExtResource("3_cam_cfg")
 
-[node name="LocalInputSource" type="Node" parent="LocalControl" node_paths=PackedStringArray("look_input")]
+[node name="LocalInputSource" type="Node" parent="LocalControl" node_paths=PackedStringArray("look_input", "camera_rig")]
 script = ExtResource("5_input")
 look_input = NodePath("../LookInput")
+camera_rig = NodePath("../CameraRig")
 movement_config = ExtResource("2_move_cfg")
 
 [node name="CameraRig" type="Node3D" parent="LocalControl"]

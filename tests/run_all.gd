@@ -14,6 +14,7 @@ const TESTS: Array[String] = [
 	"res://tests/test_smoke.gd",
 	"res://tests/test_step_up.gd",
 	"res://tests/test_shots.gd",
+	"res://tests/test_presentation.gd",
 ]
 
 
