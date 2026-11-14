@@ -38,9 +38,14 @@ func _ready() -> void:
 
 func _on_player_spawned(player: Player) -> void:
 	player.shot_resolved.connect(_dispatch_hit)
-	player.shot_resolved.connect(_shot_effects.show_shot)
+	player.shot_resolved.connect(_show_shot_effects.bind(player))
 	if player.is_local:
 		_ammo_hud.set_player(player)
+
+
+## Presentation only: tracers start at the shooter's weapon tip.
+func _show_shot_effects(result: ShotResult, shooter: Player) -> void:
+	_shot_effects.show_shot(result, shooter.get_tracer_start(result))
 
 
 ## Tells the hit object about an accepted hit. Nothing is applied here in Phase 2;

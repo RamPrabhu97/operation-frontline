@@ -103,6 +103,15 @@ func get_weapon_inventory() -> WeaponInventory:
 	return _weapons.inventory if _weapons != null else null
 
 
+## Where tracers are drawn from: the placeholder weapon's tip, or the shot's own
+## start when there is no visible weapon. Presentation only; never a ray origin.
+func get_tracer_start(result: ShotResult) -> Vector3:
+	var weapon_visual: WeaponVisual = _visual.get_node_or_null("WeaponVisual") as WeaponVisual
+	if weapon_visual == null or not weapon_visual.visible or weapon_visual.mesh == null:
+		return result.start_position
+	return weapon_visual.get_front_position()
+
+
 ## Authoritative resolution of a (possibly remote) shot request. Physics step only.
 func resolve_shot(request: ShotRequest) -> ShotResult:
 	return _weapons.resolve(request, _crouch.current_height())

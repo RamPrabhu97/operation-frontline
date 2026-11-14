@@ -1,6 +1,6 @@
 class_name ShotEffects
 extends Node3D
-## Client-only shot presentation: pooled tracers (muzzle -> end point) and impact
+## Client-only shot presentation: pooled tracers (weapon tip -> end point) and impact
 ## markers (hit point, facing the surface normal). All meshes are created once in
 ## _ready and recycled oldest-first; nothing is created or freed per shot.
 ## Processes only while an effect is visible. Never decides anything: it only
@@ -42,16 +42,18 @@ func _ready() -> void:
 		_impacts.append(_make_instance(impact_mesh, impact_material, "Impact%d" % i))
 
 
-## Draws one resolved shot. Rejected shots draw nothing.
-func show_shot(result: ShotResult) -> void:
+## Draws one resolved shot. Rejected shots draw nothing. tracer_start is where the
+## tracer is drawn from (the weapon placeholder's tip); it is presentation only.
+## The shot itself started at result.start_position (the real muzzle).
+func show_shot(result: ShotResult, tracer_start: Vector3) -> void:
 	if config == null or not result.accepted:
 		return
-	var span: Vector3 = result.end_position - result.start_position
+	var span: Vector3 = result.end_position - tracer_start
 	var length: float = span.length()
 	if length > 0.001:
 		var tracer: MeshInstance3D = _tracers[_next_tracer]
 		var basis: Basis = _facing_basis(span / length).scaled_local(Vector3(1.0, 1.0, length))
-		tracer.global_transform = Transform3D(basis, result.start_position + span * 0.5)
+		tracer.global_transform = Transform3D(basis, tracer_start + span * 0.5)
 		_activate(tracer, _tracer_time, _next_tracer, config.tracer_duration)
 		_next_tracer = (_next_tracer + 1) % _tracers.size()
 	if result.is_hit and not result.normal.is_zero_approx():
