@@ -244,3 +244,6 @@ Use a USB mouse; see §11.
 
 ### Planner decision requested
 1. **Tracer start point:** keep tracers at the true muzzle (accurate shot path, visible gap from the box when aiming), or draw them from the box tip (presentation only; the shot still starts at the muzzle)?
+
+### User playtest (after Phase 2.1)
+The user played with a USB mouse and reported **no issues**. This covered shooting, moving while shooting and turning, tracers, auto-reload and the weapon placeholder. An earlier report of being unable to turn while moving was the laptop touchpad: Windows ignores pointer movement while a key is held. It was not a game bug. Per the planner's rule, the §7 acceptance labels are unchanged; this note records that the MANUAL (user) items were checked and passed.
