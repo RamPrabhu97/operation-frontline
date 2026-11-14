@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="6_rig"]
 [ext_resource type="Material" path="res://assets/materials/player_body.tres" id="7_body_mat"]
 [ext_resource type="Material" path="res://assets/materials/player_marker.tres" id="8_marker_mat"]
+[ext_resource type="Resource" path="res://resources/weapons/rifle.tres" id="9_rifle"]
+[ext_resource type="Resource" path="res://resources/weapons/pistol.tres" id="10_pistol"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -27,6 +29,9 @@ collision_layer = 2
 collision_mask = 1
 script = ExtResource("1_player")
 movement_config = ExtResource("2_move_cfg")
+camera_config = ExtResource("3_cam_cfg")
+primary_weapon = ExtResource("9_rifle")
+secondary_weapon = ExtResource("10_pistol")
 
 [node name="CollisionShape" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.9, 0)

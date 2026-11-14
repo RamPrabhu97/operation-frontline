@@ -1,7 +1,8 @@
 class_name Player
 extends CharacterBody3D
 ## Player root. Orchestrates one simulation tick in a fixed order:
-##   intent source -> movement (incl. crouch, jump, facing) -> locomotion state.
+##   intent source -> movement (incl. crouch, jump, facing) -> locomotion state
+##   -> weapons (fire/reload/switch rules, shot resolution).
 ## It owns gameplay state; camera/UI only read it. Input and camera nodes live
 ## under LocalControl and exist only on the locally controlled instance.
 
@@ -9,8 +10,14 @@ signal locomotion_state_changed(old_state: LocomotionState.State, new_state: Loc
 signal landed(impact_speed: float)
 signal aiming_changed(is_aiming: bool)
 signal jumped
+signal weapon_event(event: WeaponEvent)
+signal shot_resolved(result: ShotResult)
 
 @export var movement_config: PlayerMovementConfig
+## Needed by the shot validator (aim-origin tolerance); same resource the camera uses.
+@export var camera_config: CameraConfig
+@export var primary_weapon: WeaponDefinition
+@export var secondary_weapon: WeaponDefinition
 ## Network identity for later phases. Unused in Phase 1 (always 1).
 @export var peer_id: int = 1
 ## True only on the instance this machine controls (input + camera active).
@@ -23,6 +30,7 @@ var _intent_source: IntentSource
 var _crouch: PlayerCrouch
 var _movement: PlayerMovement
 var _locomotion: LocomotionStateMachine
+var _weapons: PlayerWeapons
 
 @onready var _collision_shape: CollisionShape3D = $CollisionShape
 @onready var _visual: Node3D = $Visual
@@ -44,6 +52,7 @@ func _ready() -> void:
 	_locomotion.state_changed.connect(locomotion_state_changed.emit)
 	_locomotion.landed.connect(landed.emit)
 	_locomotion.aiming_changed.connect(aiming_changed.emit)
+	_setup_weapons()
 
 	if is_local:
 		_setup_local_control()
@@ -64,6 +73,8 @@ func simulate(tick_intent: PlayerIntent, delta: float) -> void:
 	_movement.step(tick_intent, delta)
 	_locomotion.update(is_on_floor(), velocity, _crouch.is_crouched,
 			tick_intent.wants_run, tick_intent.wants_aim, movement_config.idle_speed_threshold)
+	if _weapons != null:
+		_weapons.step(tick_intent, delta, _crouch.current_height())
 
 
 ## Replaces where intents come from (scripted tests now, network later).
@@ -87,6 +98,16 @@ func get_collision_height() -> float:
 	return _crouch.current_height()
 
 
+## Read-only for presentation (HUD); null when the player has no weapons.
+func get_weapon_inventory() -> WeaponInventory:
+	return _weapons.inventory if _weapons != null else null
+
+
+## Authoritative resolution of a (possibly remote) shot request. Physics step only.
+func resolve_shot(request: ShotRequest) -> ShotResult:
+	return _weapons.resolve(request, _crouch.current_height())
+
+
 func get_horizontal_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
 
@@ -99,3 +120,20 @@ func _setup_local_control() -> void:
 	look.yaw = rotation.y
 	intent.look_yaw = rotation.y
 	rig.follow(self, look)
+
+
+func _setup_weapons() -> void:
+	var definitions: Array[WeaponDefinition] = []
+	for definition: WeaponDefinition in [primary_weapon, secondary_weapon]:
+		if definition != null:
+			for problem: String in definition.get_validation_errors():
+				push_warning("Player: weapon %s: %s" % [definition.weapon_id, problem])
+			definitions.append(definition)
+	if definitions.is_empty():
+		return
+	if camera_config == null:
+		push_error("Player: camera_config is required for shot validation; weapons disabled.")
+		return
+	_weapons = PlayerWeapons.new(self, peer_id, definitions, movement_config, camera_config)
+	_weapons.weapon_event.connect(weapon_event.emit)
+	_weapons.shot_resolved.connect(shot_resolved.emit)

@@ -8,6 +8,7 @@
 [ext_resource type="Material" path="res://assets/materials/crawl_gap.tres" id="6_crawl"]
 [ext_resource type="Material" path="res://assets/materials/ramp.tres" id="7_ramp"]
 [ext_resource type="Material" path="res://assets/materials/structure.tres" id="8_structure"]
+[ext_resource type="PackedScene" path="res://scenes/environment/shooting_target.tscn" id="9_target"]
 
 [sub_resource type="Environment" id="Environment_level"]
 background_mode = 1
@@ -280,3 +281,31 @@ position = Vector3(23.1, 1, -4.5)
 script = ExtResource("1_block")
 size = Vector3(0.2, 2, 4)
 material = ExtResource("6_crawl")
+
+[node name="ShootingLane" type="Node3D" parent="."]
+
+[node name="LaneStart" type="Marker3D" parent="ShootingLane"]
+position = Vector3(-25, 0.02, 20)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="Target10" parent="ShootingLane" instance=ExtResource("9_target")]
+position = Vector3(-15, 1.2, 16)
+
+[node name="Target25" parent="ShootingLane" instance=ExtResource("9_target")]
+position = Vector3(0, 1.2, 20)
+
+[node name="Target50" parent="ShootingLane" instance=ExtResource("9_target")]
+position = Vector3(25, 1.2, 25)
+
+[node name="TargetSmall" parent="ShootingLane" instance=ExtResource("9_target")]
+position = Vector3(-5, 1.5, 17)
+size = Vector3(0.15, 0.4, 0.4)
+
+[node name="TargetCover" parent="ShootingLane" instance=ExtResource("9_target")]
+position = Vector3(12, 1.2, 13)
+
+[node name="LowWall" type="StaticBody3D" parent="ShootingLane"]
+position = Vector3(10, 0.5, 13.4)
+script = ExtResource("1_block")
+size = Vector3(0.3, 1, 2.5)
+material = ExtResource("5_obstacle")

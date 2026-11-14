@@ -21,3 +21,4 @@ follow_rate = 18.0
 crouch_pivot_drop = 0.5
 collision_probe_radius = 0.2
 collision_mask = 1
+aim_origin_slack = 2.0

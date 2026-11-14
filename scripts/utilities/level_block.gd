@@ -59,3 +59,9 @@ func _rebuild() -> void:
 		_collision_shape = CollisionShape3D.new()
 		_collision_shape.shape = shape
 		add_child(_collision_shape, false, Node.INTERNAL_MODE_FRONT)
+
+
+## Swaps the visible material without rebuilding (no allocation). Presentation only.
+func set_surface_material(surface_material: Material) -> void:
+	if _mesh_instance != null:
+		_mesh_instance.material_override = surface_material

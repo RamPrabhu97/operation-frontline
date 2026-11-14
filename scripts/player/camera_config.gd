@@ -35,6 +35,11 @@ extends Resource
 @export var collision_probe_radius: float = 0.2
 @export_flags_3d_physics var collision_mask: int = 1
 
+@export_group("Shot validation")
+## Extra distance allowed between the reported aim origin (camera) and where the
+## camera could be, covering follow lag at speed (about speed / follow_rate).
+@export var aim_origin_slack: float = 2.0
+
 
 func distance_at(aim_weight: float) -> float:
 	return lerpf(normal_distance, aim_distance, aim_weight)
@@ -50,6 +55,14 @@ func pivot_height_at(aim_weight: float) -> float:
 
 func fov_at(aim_weight: float) -> float:
 	return lerpf(normal_fov, aim_fov, aim_weight)
+
+
+## Farthest a legitimate camera can be from the reconstructed eye
+## (feet + normal_pivot_height). Used by ShotValidator; see architecture section 11.
+func max_aim_origin_distance() -> float:
+	var distance: float = maxf(normal_distance, aim_distance)
+	var shoulder: float = maxf(normal_shoulder_offset, aim_shoulder_offset)
+	return sqrt(distance * distance + shoulder * shoulder) + crouch_pivot_drop + aim_origin_slack
 
 
 ## Returns human-readable problems; empty when the config is sane.

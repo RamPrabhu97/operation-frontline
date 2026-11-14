@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/utilities/shooting_target.gd" id="1_target"]
+[ext_resource type="Material" path="res://assets/materials/target.tres" id="2_idle"]
+[ext_resource type="Material" path="res://assets/materials/target_flash.tres" id="3_flash"]
+
+[node name="ShootingTarget" type="StaticBody3D"]
+script = ExtResource("1_target")
+size = Vector3(0.2, 1.6, 1)
+material = ExtResource("2_idle")
+flash_material = ExtResource("3_flash")

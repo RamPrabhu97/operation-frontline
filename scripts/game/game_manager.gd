@@ -2,7 +2,8 @@ class_name GameManager
 extends Node
 ## Session bootstrap: loads the level, spawns the local player at the level's
 ## PlayerSpawn marker and connects the client-side UI. Match rules, teams and
-## networking will attach here in later phases.
+## networking will attach here in later phases. It also dispatches resolved hits
+## to hit objects (the future damage-application point).
 
 const SPAWN_MARKER_NAME: String = "PlayerSpawn"
 
@@ -20,6 +21,7 @@ func _ready() -> void:
 	if level_scene == null:
 		push_error("GameManager: level_scene is not assigned.")
 		return
+	_spawner.player_spawned.connect(_on_player_spawned)
 	level = level_scene.instantiate() as Node3D
 	_world.add_child(level)
 
@@ -30,3 +32,15 @@ func _ready() -> void:
 	local_player = _spawner.spawn_player(1, true, spawn.global_transform)
 	if local_player != null:
 		_debug_overlay.set_player(local_player)
+
+
+func _on_player_spawned(player: Player) -> void:
+	player.shot_resolved.connect(_dispatch_hit)
+
+
+## Tells the hit object about an accepted hit. Nothing is applied here in Phase 2;
+## this is where Phase 3 will apply damage (on the authority).
+func _dispatch_hit(result: ShotResult) -> void:
+	if result.accepted and result.is_hit and is_instance_valid(result.collider) \
+			and result.collider.has_method(ShotResult.HIT_CALLBACK):
+		result.collider.call(ShotResult.HIT_CALLBACK, result)
