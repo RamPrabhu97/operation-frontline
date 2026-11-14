@@ -1,0 +1,56 @@
+extends SceneTree
+## Entry point: godot --headless --path . --script res://tests/run_all.gd
+## Prints PASS/FAIL per test, fails on any engine error or warning, and exits
+## non-zero on failure.
+
+const TESTS: Array[String] = [
+	"res://tests/test_configs.gd",
+	"res://tests/test_state_resolver.gd",
+	"res://tests/test_movement_math.gd",
+	"res://tests/test_look_and_camera.gd",
+	"res://tests/test_smoke.gd",
+]
+
+
+class ErrorCounter extends Logger:
+	var errors: int = 0
+	var warnings: int = 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String,
+			_rationale: String, _editor_notify: bool, error_type: int,
+			_script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			warnings += 1
+		else:
+			errors += 1
+
+	func _log_message(_message: String, is_error: bool) -> void:
+		if is_error:
+			errors += 1
+
+
+func _initialize() -> void:
+	_run_all()
+
+
+func _run_all() -> void:
+	var counter: ErrorCounter = ErrorCounter.new()
+	OS.add_logger(counter)
+	var failed: int = 0
+	for path: String in TESTS:
+		var test: RefCounted = (load(path) as GDScript).new()
+		await test.run(self)
+		var failures: PackedStringArray = test.get("failures")
+		if failures.is_empty():
+			print("PASS  %s (%d checks)" % [path.get_file(), test.get("checks")])
+		else:
+			failed += 1
+			print("FAIL  %s" % path.get_file())
+			for failure: String in failures:
+				print("      - ", failure)
+	OS.remove_logger(counter)
+	if counter.errors > 0 or counter.warnings > 0:
+		failed += 1
+		print("FAIL  engine reported %d error(s) and %d warning(s) during the run" % [counter.errors, counter.warnings])
+	print("%s: %d of %d test files failed" % ["FAILED" if failed > 0 else "ALL PASSED", failed, TESTS.size()])
+	quit(1 if failed > 0 else 0)
