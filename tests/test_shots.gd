@@ -117,19 +117,42 @@ func _test_fire_in_states() -> void:
 	await _ticks(10)
 
 
+## Phase 3 rules 11-12 (replaces the Phase 2 "no damage code at all" scan):
+## health changes only inside scripts/combat/; damage is applied (apply_shot /
+## apply_flat) only from GameManager (the shot dispatch) and the DamageVolume
+## fixture; no networking code exists yet.
 func _test_no_health_logic() -> void:
-	var pattern: RegEx = RegEx.create_from_string("(?i)(var|func)\\s+\\w*(health|hit_points)|func\\s+\\w*damage|damage\\s*[-+]=")
-	var offenders: PackedStringArray = []
-	_scan("res://scripts", pattern, offenders)
-	check(offenders.is_empty(), "no health/damage-application code in scripts/ %s" % [offenders])
+	const COMBAT_DIR: String = "res://scripts/combat/"
+	var mutation: RegEx = RegEx.create_from_string(
+			"apply_damage\\s*\\(|\\bcurrent\\s*[-+]?=[^=]|\\bhealth\\w*\\s*[-+]?=[^=]|\\.alive\\s*=[^=]")
+	var application: RegEx = RegEx.create_from_string("\\bapply_(shot|flat)\\s*\\(")
+	var networking: RegEx = RegEx.create_from_string(
+			"@rpc|\\brpc(_id)?\\s*\\(|MultiplayerAPI|MultiplayerPeer|\\bmultiplayer\\.")
+	var mutators: PackedStringArray = []
+	var appliers: PackedStringArray = []
+	var net: PackedStringArray = []
+	for path: String in _scripts("res://scripts"):
+		var source: String = FileAccess.get_file_as_string(path)
+		if not path.begins_with(COMBAT_DIR):
+			if mutation.search(source) != null:
+				mutators.append(path.get_file())
+			if application.search(source) != null and path.get_file() not in ["game_manager.gd", "damage_volume.gd"]:
+				appliers.append(path.get_file())
+		if networking.search(source) != null:
+			net.append(path.get_file())
+	check(mutators.is_empty(), "health is changed only inside scripts/combat/ %s" % [mutators])
+	check(appliers.is_empty(), "damage applied only from game_manager.gd / damage_volume.gd %s" % [appliers])
+	check(net.is_empty(), "no networking code yet %s" % [net])
 
 
-func _scan(dir_path: String, pattern: RegEx, offenders: PackedStringArray) -> void:
+func _scripts(dir_path: String) -> PackedStringArray:
+	var paths: PackedStringArray = []
 	for sub: String in DirAccess.get_directories_at(dir_path):
-		_scan(dir_path.path_join(sub), pattern, offenders)
+		paths.append_array(_scripts(dir_path.path_join(sub)))
 	for file: String in DirAccess.get_files_at(dir_path):
-		if file.ends_with(".gd") and pattern.search(FileAccess.get_file_as_string(dir_path.path_join(file))) != null:
-			offenders.append(file)
+		if file.ends_with(".gd"):
+			paths.append(dir_path.path_join(file))
+	return paths
 
 
 ## Aims from a camera-like origin (behind and right of the eye) at a world point.

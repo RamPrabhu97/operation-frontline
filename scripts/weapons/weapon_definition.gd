@@ -28,7 +28,7 @@ const MAX_SUPPORTED_RPM: float = 1800.0
 @export var moving_spread_speed_threshold: float = 0.5
 
 @export_group("Hooks and presentation")
-## Data only in Phase 2: carried into ShotResult, never applied.
+## Base damage per hit, carried in ShotResult and applied (x zone multiplier) by DamageSystem.
 @export var damage_per_shot: float = 20.0
 ## Muzzle position in the player body's local space (standing height; feet at 0).
 @export var muzzle_offset: Vector3 = Vector3(0.25, 1.4, -0.45)

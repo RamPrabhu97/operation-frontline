@@ -21,5 +21,5 @@ var normal: Vector3 = Vector3.ZERO
 var collider: Object = null
 ## Distance from the muzzle to end_position.
 var distance: float = 0.0
-## Carried from WeaponDefinition.damage_per_shot. Data only: never applied in Phase 2.
+## Carried from WeaponDefinition.damage_per_shot; DamageSystem applies it x zone multiplier.
 var damage: float = 0.0

@@ -1,6 +1,6 @@
 # Operation Frontline — Project Architecture
 
-Status: Phase 2 (weapons and shooting) complete, awaiting planner approval. Godot 4.7.2, GDScript, Compatibility renderer.
+Status: Phase 3 (health, damage, elimination) in progress. Godot 4.7.2, GDScript, Compatibility renderer.
 
 ## 1. Folder structure
 
@@ -189,7 +189,59 @@ movement → locomotion state → weapons (`PlayerWeapons.step`). Weapons run la
 New actions: `fire` (LMB, held), `reload` (R), `weapon_primary` (1), `weapon_secondary` (2). `LocalInputSource` fills the intent. The aim ray comes from `CameraRig.get_aim_origin()` / `get_aim_direction()` (camera position plus forward vector, i.e. the crosshair), read in the physics tick, so it is the camera as last rendered. Slots: 1 = primary (rifle), 2 = secondary (pistol). Fire is also ignored entirely while the mouse is released. The **recapture click does not fire**: a fire press that began while the mouse was released stays blocked until the button is released (pure `LocalInputSource.resolve_fire()`, unit-tested).
 
 ### Presentation budget (Celeron N4500)
-No particles. `ShotEffects` (under `World`) creates 16 tracer and 16 impact `MeshInstance3D`s once, sharing one unshaded material and one mesh per pool, and recycles the oldest. Tracers are a unit-length box scaled along the shot (visible 0.05 s); impacts are a 0.12 m square facing the hit normal (visible 1.5 s). Physics interpolation is off for the pool, since effects are placed from the physics step. Tunables live in `shot_effects_config.tres`. GameManager connects every spawned player's `shot_resolved` to it, so remote players will draw through the same path later. There is no node creation or freeing per shot, and it processes only while an effect is visible. `WeaponVisual` is a box under the player's visual pivot (one mesh per slot, built once; sized by `visual_length`/`visual_width`; front end at the muzzle offset plus the definition's visual-only `visual_offset`/`visual_rotation_degrees`, Phase 2.1, which puts it outside the capsule so the shoulder camera sees it), hidden while switching and never used as a ray origin. Shots and tracers still start at `muzzle_offset`; `tests/test_weapon_visual.gd` guards this. `AmmoHud` updates on weapon signals only. No camera recoil.
+No particles. `ShotEffects` (under `World`) creates 16 tracer and 16 impact `MeshInstance3D`s once, sharing one unshaded material and one mesh per pool, and recycles the oldest. Tracers are a unit-length box scaled along the shot from the weapon placeholder's tip to the end point (visible 0.10 s; presentation only, Phase 2.2); impacts are a 0.12 m square facing the hit normal (visible 1.5 s). Physics interpolation is off for the pool, since effects are placed from the physics step. Tunables live in `shot_effects_config.tres`. GameManager connects every spawned player's `shot_resolved` to it, so remote players will draw through the same path later. There is no node creation or freeing per shot, and it processes only while an effect is visible. `WeaponVisual` is a box under the player's visual pivot (one mesh per slot, built once; sized by `visual_length`/`visual_width`; front end at the muzzle offset plus the definition's visual-only `visual_offset`/`visual_rotation_degrees`, Phase 2.1, which puts it outside the capsule so the shoulder camera sees it), hidden while switching and never used as a ray origin. Shots still start at `muzzle_offset`; only the drawn tracer starts at the box tip. `tests/test_weapon_visual.gd` guards both. `AmmoHud` updates on weapon signals only. No camera recoil.
 
 ### Allocation note
 Per shot, a few small RefCounted objects are created (`WeaponEvent`, `ShotRequest`, `ShotResult`, plus the Dictionary returned by `intersect_ray`), at ≤ 10 per second. No nodes are created. The controller reuses one event array, which is cleared each step, so the returned array is valid only until the next step.
+
+## 12. Health, damage and elimination (Phase 3)
+
+### Principles
+1. **One authority entry point.** All damage flows through one `DamageSystem` instance, owned by `GameManager`. Shots reach it only from `GameManager._dispatch_hit()` (the Phase 2 hook), via `apply_shot()`. Hazards reach it via `apply_flat()`. Health is changed only inside `scripts/combat/` (`HealthState`, reached through `Damageable`). Presentation never changes health. A source scan test (`test_shots`) enforces this.
+2. **Pure core.** `HealthState`, `HitZoneMath` and `DamageEvent` are node-free and unit-tested without a scene tree.
+3. **Simulation time only.** Respawn delays, hazard intervals and HUD/feed lifetimes advance by simulation `delta` (`step(delta)` / `advance(delta)`). There are no `Timer` nodes and no wall clock. UI pieces call `advance()` from `_process` and tests call it directly with fixed steps (the Phase 2.1 lesson).
+4. **Server shape.** The future server calls `DamageSystem.apply_shot` for every validated hit and replicates `current`/`alive`. Clients only display. Damage amounts, elimination and respawn eligibility are decided in `scripts/combat/` and `GameManager`, never in UI or effect scripts.
+5. **Idempotent elimination.** An entity is eliminated exactly once per life. Damage to a dead entity changes nothing and returns an event flagged `was_already_dead`.
+
+### Components (`scripts/combat/`)
+| Component | Kind | Responsibility |
+|---|---|---|
+| `HealthConfig` | Resource (`resources/configuration/health_config.tres`) | `max_health` 100, `respawn_delay` 3.0 s, zone multipliers (head 2.0, body 1.0, legs 0.75), zone boundaries as fractions of the **current capsule height** from the feet (legs < 0.35 ≤ body < 0.8 ≤ head), hazard damage and interval. (HUD timings such as flash, hit marker and kill feed live separately in `combat_hud_config.tres`, since they are presentation.) |
+| `HitZone` | enum holder | `Zone { NONE, LEGS, BODY, HEAD }` and short display names. |
+| `HitZoneMath` | static, pure | `classify(hit_y, body_origin_y, capsule_height, config)` and `multiplier(zone, config)`. Crouch-aware because it uses the current height. No extra colliders or Area nodes. |
+| `HealthState` | RefCounted | `current`, `max_health`, `alive`; `apply_damage(amount) -> applied` clamped to the remaining health, never below 0; `reset()`. |
+| `DamageEvent` | RefCounted data | victim/attacker ids and display names, `amount_requested`, `amount_applied`, `zone`, `weapon_id`, `shot_index`, `health_after`, `eliminated`, `was_already_dead`. |
+| `Damageable` | Node (one per damageable entity) | Owns a `HealthState`, `entity_id` and `display_name`. A provider (the body plus a height callable) supplies the feet origin and current capsule height. Sets one metadata reference on its collider at setup, so the collider maps to its `Damageable` with no tree search. Signals: `health_changed(current, max)`, `damaged(event)`, `eliminated(event)`. |
+| `DamageSystem` | RefCounted (one instance) | `apply_shot(result) -> DamageEvent`: victim from the collider's metadata, zone from the hit point, `damage = result.damage × multiplier`. A collider without a `Damageable` returns null ("no victim": walls, shooting targets). `apply_flat(victim, amount, attacker_id, attacker_name)` for hazards (zone NONE, no weapon). Re-emits every event as `damage_applied` and `entity_eliminated` so HUD, hit markers and the kill feed listen in one place. |
+| `RespawnController` | RefCounted | `track(damageable, respawn_callable)`. On `eliminated` it counts `respawn_delay` of simulation time in `step(delta)` (driven by `GameManager._physics_process`, which runs only while a respawn is pending), then calls the callable. 3.0 s at 30 Hz is exactly 90 ticks. |
+
+### Entity ids
+- Players use their `peer_id` (≥ 1).
+- Training dummies use a reserved negative range (−101, −102, …).
+- `DamageSystem.ENVIRONMENT_ID = −1`, with the display name "Environment", is the attacker for hazards.
+
+### Player while dead
+- **Simulation:** `Player.simulate()` replaces the intent with a neutral one (keeping the look angles), zeroes horizontal velocity and runs only the movement step, so gravity keeps the body grounded. Weapons are not stepped, so nothing fires, reloads or switches. Locomotion resolves from physics: **IDLE** once grounded (FALLING until then).
+- **Not hittable:** the body's `collision_layer` is cleared while dead, so shot rays and the damage volume pass through and stop detecting it. The collision mask stays, so the body still rests on the world. `Damageable` also ignores damage to the dead, as a second line of defence. The layer is restored on respawn.
+- **Dead shooter:** `Player.resolve_shot()` rejects requests with `ShotResult.reject_reason = shooter_dead`. That is the entry point a server will call with remote requests.
+- **Camera and mouse:** the camera stays at the death position (no spectating). Mouse capture and Escape keep working.
+
+### Respawn
+- **Player:** `PlayerSpawner.respawn_player(player, transform)`, the same spawn module as `spawn_player()`. The entity is reused, which keeps its peer id, signals and HUD wiring. The transform comes from `GameManager.select_spawn_point(player)`: the `PlayerSpawn` marker today, and a single replaceable function for teams later.
+- **Player reset** (`Player.reset_for_respawn`): transform, health, `WeaponInventory.reset()` (starting magazine and reserve, slot 0, READY, timers and cooldown cleared; `shot_index` keeps counting so spread seeds and network ordering never repeat), standing capsule, zero velocity, locomotion IDLE and aiming off, a cleared intent, and the collision layer restored.
+- **Dummy:** `TrainingDummy.respawn()` shows the dummy again, restores its collision and resets its health.
+
+### Test fixtures (not players)
+- **`TrainingDummy`** (`scenes/environment/training_dummy.tscn`, `scripts/utilities/training_dummy.gd`): a capsule `StaticBody3D` with a `Damageable`. It flashes through a shared material swap when hit, and hides and becomes non-hittable when eliminated. Three are in the shooting lane (about 11 m, 25 m, and behind the cover wall).
+- **`DamageVolume`** (`scripts/utilities/damage_volume.gd`): a red `Area3D` that applies `hazard_damage` every `hazard_interval` of simulation time to each `Damageable` body inside it, through `DamageSystem.apply_flat`, using a per-body accumulator. It runs physics processing only while occupied.
+
+These fixtures go through the same pipeline a remote player will. They are not simulated players; real multiplayer testing starts in Phase 4+.
+
+### HUD (signal-driven, `scripts/ui/`)
+Durations and sizes come from `CombatHudConfig` (`resources/configuration/combat_hud_config.tres`).
+All pieces use `ColorRect`/`Label` with shared styles, and none allocates per event.
+- **Health:** `ceil(current) / max` with a two-`ColorRect` bar, bottom-left. Updated on `health_changed` only.
+- **Damage flash:** full-screen red, alpha decaying over 0.3 s. Processes only while visible.
+- **Hit marker:** an X at the crosshair for 0.15 s when a local player's shot damages an entity. White for a hit, red for a head hit, yellow for an elimination. Driven by `DamageEvent`, never by the shot result.
+- **Elimination message:** "ELIMINATED" plus a respawn countdown while the local player is dead (read-only from `RespawnController`), and a brief "TARGET DOWN" when the local player eliminates something.
+- **Kill feed (basic; addendum C):** top-right, newest at the bottom, at most 5 entries, each shown for 5 s. Format `<attacker> [<weapon>] <victim>`, with an `(HS)` marker for headshots. Names come from `DamageEvent`; the local player shows as "You". Five labels are created once, and lifetimes advance through `advance(delta)`. Driven only by `entity_eliminated`.
