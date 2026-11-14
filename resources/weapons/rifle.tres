@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+weapon_id = &"rifle"
+display_name = "Rifle"
+fire_mode = 1
+rounds_per_minute = 600.0
+magazine_size = 30
+reserve_ammo_start = 90
+reload_time = 2.0
+switch_time = 0.5
+max_range = 100.0
+base_spread_degrees = 1.5
+aim_spread_degrees = 0.25
+moving_spread_bonus_degrees = 1.0
+moving_spread_speed_threshold = 0.5
+damage_per_shot = 25.0
+muzzle_offset = Vector3(0.25, 1.4, -0.75)
+visual_length = 0.7

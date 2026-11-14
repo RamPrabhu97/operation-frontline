@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+weapon_id = &"pistol"
+display_name = "Pistol"
+fire_mode = 0
+rounds_per_minute = 300.0
+magazine_size = 12
+reserve_ammo_start = 48
+reload_time = 1.4
+switch_time = 0.4
+max_range = 60.0
+base_spread_degrees = 1.0
+aim_spread_degrees = 0.3
+moving_spread_bonus_degrees = 0.75
+moving_spread_speed_threshold = 0.5
+damage_per_shot = 20.0
+muzzle_offset = Vector3(0.25, 1.4, -0.45)
+visual_length = 0.3

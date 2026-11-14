@@ -77,6 +77,27 @@ toggle_debug_overlay={
 ]
 }
 
+fire={
+"deadzone": 0.2,
+"events": [Object(InputEventMouseButton,"button_index":1)
+]
+}
+reload={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":82)
+]
+}
+weapon_primary={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":49)
+]
+}
+weapon_secondary={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":50)
+]
+}
+
 [layer_names]
 
 3d_physics/layer_1="environment"

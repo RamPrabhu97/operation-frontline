@@ -17,6 +17,15 @@ var wants_aim: bool = false
 ## Look direction in radians. Yaw is the basis for camera-relative movement.
 var look_yaw: float = 0.0
 var look_pitch: float = 0.0
+## Fire button held this tick (fresh presses are detected by the weapon simulation).
+var wants_fire: bool = false
+## True only on the tick reload was pressed (edge).
+var wants_reload: bool = false
+## Weapon slot requested this tick (edge), or -1 for none.
+var requested_weapon_slot: int = -1
+## Crosshair ray from the client camera: world origin and unit direction.
+var aim_origin: Vector3 = Vector3.ZERO
+var aim_direction: Vector3 = Vector3.FORWARD
 
 
 func copy_from(other: PlayerIntent) -> void:
@@ -27,12 +36,20 @@ func copy_from(other: PlayerIntent) -> void:
 	wants_aim = other.wants_aim
 	look_yaw = other.look_yaw
 	look_pitch = other.look_pitch
+	wants_fire = other.wants_fire
+	wants_reload = other.wants_reload
+	requested_weapon_slot = other.requested_weapon_slot
+	aim_origin = other.aim_origin
+	aim_direction = other.aim_direction
 
 
-## Clears actions but keeps the look direction (used when input is suspended).
+## Clears actions but keeps the look direction and aim ray (used when input is suspended).
 func clear_actions() -> void:
 	move = Vector2.ZERO
 	wants_run = false
 	wants_crouch = false
 	wants_jump = false
 	wants_aim = false
+	wants_fire = false
+	wants_reload = false
+	requested_weapon_slot = -1

@@ -139,3 +139,53 @@ Phase 1 implements no networking. The design leaves these seams:
 
 ## 10. Testing
 Headless and addon-free: `tests/run_all.gd` runs all test files, prints PASS/FAIL, and fails on any engine error or warning (captured with a `Logger`). Tests cover configs and project settings, resolver rules, the state machine, movement math, look/camera math, and a smoke test of the real main scene driven by `ScriptedIntentSource`. See CLAUDE.md for the commands.
+
+## 11. Weapons and shooting (Phase 2)
+
+### Principles
+1. **Same pipeline as movement.** Weapon actions arrive as `PlayerIntent` fields (`wants_fire` held, `wants_reload` edge, `requested_weapon_slot` edge or −1, and the camera aim ray `aim_origin`/`aim_direction`). A node-free component consumes them inside `Player.simulate()` and produces events. Weapon logic never reads `Input`, camera nodes or the scene tree for decisions.
+2. **Server-authoritative shape.** The intent only says "wants to fire". `WeaponController` decides *whether* a shot happens (ammo, cooldown, reload, switch). `ShotResolver` decides *what it hit*. Presentation (tracers, impacts, HUD, weapon mesh) only listens to signals.
+3. **Deterministic.** All timing advances by the simulation `delta`: no `Timer` nodes, no wall clock. Spread is a pure function of (direction, spread angle, seed), and the seed is a 32-bit hash of (`peer_id`, `shot_index`), so a server reproduces the same pellet direction.
+4. **No fake server.** In Phase 2 the local `Player` calls `ShotResolver.resolve()` in its own physics step, which is the same call a server will make. There are no peers, latency or RPC stubs.
+
+### Components
+| Component | Kind | Responsibility |
+|---|---|---|
+| `WeaponDefinition` | Resource (`resources/weapons/*.tres`) | Static weapon data: id, name, fire mode, RPM, magazine, reserve, reload/switch time, range, spread (hip/aim/moving bonus and moving threshold), `damage_per_shot` (data only), muzzle offset, placeholder visual length. |
+| `WeaponInventory` | RefCounted data | Two slots, per-slot magazine/reserve ammo, current slot, `state` (`READY, COOLDOWN, RELOADING, SWITCHING`), state timer, cooldown accumulator, pending slot, `shot_index`. No rules. |
+| `WeaponController` | RefCounted rules | `step(intent, delta) -> Array[WeaponEvent]`. Implements the rules below and mutates only the inventory. |
+| `WeaponEvent` | RefCounted data | `type` (`FIRED, DRY_FIRE, RELOAD_STARTED, RELOAD_FINISHED, SWITCH_STARTED, SWITCH_FINISHED`), `slot`, `shot_index`. |
+| `SpreadMath` | static, pure | `spread_for(def, is_aiming, is_moving)`, `make_seed(peer_id, shot_index)`, `apply_spread(dir, degrees, seed)`. |
+| `ShotRequest` | RefCounted data | `shooter_peer_id, weapon_id, shot_index, aim_origin, aim_direction, is_aiming, is_moving`. This is what a client will send. |
+| `ShotValidator` | static, pure | Rejects an unknown weapon, a non-finite or non-normalised direction, or an `aim_origin` too far from the shooter's eye. Returns an empty reason or a rejection reason. |
+| `ShotResolver` | RefCounted | Validate → spread → crosshair ray (aim point) → muzzle path check. Returns `ShotResult`. Reuses its ray-query objects. |
+| `ShotResult` | RefCounted data | Accepted/reject reason, hit flag, start (muzzle), end/hit position, normal, collider, distance, `damage` (carried, **not applied**), `shot_index`, `weapon_id`. |
+| `PlayerWeapons` | RefCounted (player component) | Owns inventory, controller and resolver. Turns `FIRED` events into `ShotRequest`s, computes the muzzle from the body transform, resolves, and emits `weapon_event`/`shot_resolved`. |
+| `ShotEffects`, `WeaponVisual`, `AmmoHud` | presentation nodes | Pooled tracers and impacts, placeholder weapon mesh, ammo text. They react to signals and never decide anything. |
+
+### Simulation order inside `Player.simulate(intent, delta)`
+movement → locomotion state → weapons (`PlayerWeapons.step`). Weapons run last so the shot uses this tick's body position, facing and crouch height. Shot resolution therefore always happens **inside the physics step**, where `PhysicsDirectSpaceState3D` is valid, and never from `_process`.
+
+### Weapon rules (`WeaponController.step`, in this order each tick)
+1. **Timers.** A reload or switch timer counts down and completes when it reaches 0 (with a 1e-4 s epsilon for float error). A completed reload moves `min(magazine_size − in_mag, reserve)` from reserve into the magazine **at completion**. A completed switch makes the pending slot current and clears the cooldown.
+2. **Switch request** (`requested_weapon_slot ≥ 0`). Ignored if the slot is empty, already current (and not switching), or already pending. Otherwise it cancels a running reload (no ammo change) and starts `SWITCHING` for `switch_time`. Per-slot ammo persists.
+3. **Reload request.** Only from `READY`/`COOLDOWN`. Rejected silently if the magazine is full or the reserve is 0. Otherwise `RELOADING` for `reload_time`.
+4. **Fire.** A fresh press is `wants_fire && !fire_held_last_tick`. SEMI needs a fresh press; AUTO fires while held. Firing is blocked in `RELOADING`/`SWITCHING`. With an empty magazine, a fire attempt emits `DRY_FIRE` once per press. Otherwise, if `cooldown ≤ ε`, one round is consumed, `cooldown += 60 / RPM` (**accumulated, not reset**), `shot_index` increments, and `FIRED` is emitted. The cooldown then advances by `delta` **after** the fire check, so a 3-tick interval fires on ticks 0, 3, 6…. The fractional remainder carries over only while the weapon is actively firing or waiting on its cooldown, which keeps the average exact for non-integer intervals (700 RPM gives 117 shots in 10 s). When fire is released or blocked (reload, switch, empty), it is clamped to ≥ 0, so no burst credit is ever banked. A SEMI press during cooldown is dropped (no input buffering).
+5. **Cap.** At most one shot per simulation step, which means at most 1800 RPM at 30 Hz. `WeaponDefinition.get_validation_errors()` flags faster weapons as unsupported.
+6. **Locomotion.** Firing and reloading are allowed in every locomotion state, aiming or not. This is a deliberate Phase 2 decision; any "no fire while sprinting" rule would be added here, never in movement. Movement is not affected by firing.
+7. **Spread input.** `spread = (aim_spread if aiming else hip_spread) + (moving_bonus if horizontal speed > moving_spread_speed_threshold)`. It is computed from simulation state (intent aim flag and body velocity), never from the camera.
+
+### Shot resolution (`ShotResolver.resolve`)
+1. **Validate.** The eye is reconstructed as `body_origin + UP × normal_pivot_height`. `aim_origin` must lie within `tolerance = sqrt(max_distance² + max_shoulder²) + crouch_pivot_drop + aim_origin_slack` of it, where `max_distance = max(normal_distance, aim_distance)` and `max_shoulder = max(normal_shoulder_offset, aim_shoulder_offset)`. All values come from `CameraConfig`; `aim_origin_slack` (2.0 m) covers camera follow lag at high speed. With the shipped config: sqrt(3.5² + 0.75²) + 0.5 + 2.0 ≈ 6.08 m. The spring arm only ever pulls the camera *closer*, so a real camera is always inside this sphere.
+2. **Aim point.** Spread is applied, then a ray is cast from `aim_origin` for `max_range`, excluding the shooter. The first hit is the aim point; with no hit, the aim point is the ray end (a miss).
+3. **Muzzle path.** The muzzle = body transform × (the definition's muzzle offset, with its height scaled by the current capsule height / standing height so it stays inside the crouched silhouette). Two segments are cast: body axis → muzzle (catches a muzzle poking through a thin wall), then muzzle → aim point. The muzzle query uses `hit_from_inside` so a muzzle embedded in a wall still registers. If a segment hits a collider other than the aim target, that nearer hit becomes the result. Camera nodes are never used for the muzzle.
+4. **Result.** A `ShotResult` is returned and `damage = damage_per_shot` is carried through. Nothing is applied in Phase 2. `GameManager` dispatches a resolved hit to the hit object if it implements `on_shot_hit(result)`; only `ShootingTarget` does (it counts hits). That dispatch point is where Phase 3 will apply damage.
+
+### Input
+New actions: `fire` (LMB, held), `reload` (R), `weapon_primary` (1), `weapon_secondary` (2). `LocalInputSource` fills the intent. The aim ray comes from `CameraRig.get_aim_ray()` (camera position plus forward vector, i.e. the crosshair). The **recapture click does not fire**: a fire press that began while the mouse was released stays blocked until the button is released (pure `LocalInputSource.resolve_fire()`, unit-tested).
+
+### Presentation budget (Celeron N4500)
+No particles. `ShotEffects` creates 16 tracer and 16 impact `MeshInstance3D`s once, sharing one unshaded material each, and recycles the oldest. There is no node creation or freeing per shot, and it processes only while an effect is visible. `WeaponVisual` is a box under the player's visual pivot, hidden while switching and never used as a ray origin. `AmmoHud` updates on weapon signals only. No camera recoil.
+
+### Allocation note
+Per shot, a few small RefCounted objects are created (`WeaponEvent`, `ShotRequest`, `ShotResult`, plus the Dictionary returned by `intersect_ray`), at ≤ 10 per second. No nodes are created. The controller reuses one event array, which is cleared each step, so the returned array is valid only until the next step.
