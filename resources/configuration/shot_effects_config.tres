@@ -4,3 +4,4 @@
 
 [resource]
 script = ExtResource("1_cfg")
+tracer_duration = 0.1

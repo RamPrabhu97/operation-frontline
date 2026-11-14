@@ -17,6 +17,8 @@ var _hud: AmmoHud
 var _effects: ShotEffects
 var _visual: WeaponVisual
 var _shots: int = 0
+## Most tracers visible at once (sampled every tick).
+var _max_tracers: int = 0
 
 
 func run(tree: SceneTree) -> void:
@@ -114,6 +116,11 @@ func _test_rifle_and_pools() -> void:
 	check(_effects.get_child_count() == children and _effects.get_tracers().size() == 16
 			and _effects.get_impacts().size() == 16, "pools stay at 16 + 16 after 30 shots (recycled)")
 	check(_count_visible(_effects.get_impacts()) <= 16, "visible impacts bounded by the pool")
+	# Oldest-first reuse with equal lifetimes: if fewer than pool-size tracers are ever
+	# visible at once, a still-visible tracer is never reused.
+	check(_max_tracers >= 1 and _max_tracers <= 2,
+			"at 600 RPM with %.2f s tracers, at most 2 alive at once (got %d of 16)" % [
+			_effects.config.tracer_duration, _max_tracers])
 	check(objects_after <= objects_before,
 			"no object growth under sustained fire (%d -> %d)" % [objects_before, objects_after])
 
@@ -156,7 +163,7 @@ func _test_switch_and_pistol() -> void:
 
 func _test_effects_expire() -> void:
 	await _ticks(4)
-	check(_count_visible(_effects.get_tracers()) == 0, "tracers hidden ~0.05 s after the last shot")
+	check(_count_visible(_effects.get_tracers()) == 0, "tracers hidden once their lifetime has passed")
 	await _ticks(50)
 	check(_count_visible(_effects.get_impacts()) == 0 and not _effects.is_processing(),
 			"impacts expire and the pool stops processing when idle")
@@ -190,4 +197,5 @@ func _ticks(count: int) -> void:
 		await _tree.physics_frame
 		if _effects != null:
 			_effects.advance(DT)
+			_max_tracers = maxi(_max_tracers, _count_visible(_effects.get_tracers()))
 
