@@ -1,0 +1,11 @@
+# Godot 4
+.godot/
+/android/
+
+# Builds and exports
+build/
+export/
+
+# Misc
+*.tmp
+*.translation
