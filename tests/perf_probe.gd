@@ -5,9 +5,13 @@ extends SceneTree
 ## (run/walk/crouch/aim/jump, camera sweeping), samples Performance monitors
 ## every 5 s, then prints a summary and any engine errors/warnings.
 ## The mouse is NOT captured, so the probe does not grab the user's cursor.
+## Add `--uncapped` to measure headroom: sets max_fps 0 and vsync off at runtime
+## only (project.godot is never modified).
 
 const ScriptedIntentSource = preload("res://tests/scripted_intent_source.gd")
 const SAMPLE_INTERVAL: float = 5.0
+## Frame-time stats ignore the first seconds (load and shader warm-up).
+const STATS_WARMUP: float = 5.0
 
 
 class ErrorCounter extends Logger:
@@ -36,6 +40,9 @@ func _probe() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--seconds="):
 			seconds = arg.trim_prefix("--seconds=").to_float()
+		elif arg == "--uncapped":
+			Engine.max_fps = 0
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var counter: ErrorCounter = ErrorCounter.new()
 	OS.add_logger(counter)
 
@@ -53,13 +60,26 @@ func _probe() -> void:
 	var fps_samples: PackedFloat32Array = []
 	var max_draw_calls: int = 0
 	var max_static_mb: float = 0.0
+	var frames: int = 0
+	var frame_ms_total: float = 0.0
+	var frame_ms_max: float = 0.0
+	var physics_ms_total: float = 0.0
+	var physics_ms_max: float = 0.0
 	var elapsed: float = 0.0
 	var since_sample: float = 0.0
 	var start_msec: int = Time.get_ticks_msec()
 	while elapsed < seconds:
 		await process_frame
 		var now: float = (Time.get_ticks_msec() - start_msec) / 1000.0
+		var frame_ms: float = (now - elapsed) * 1000.0
 		since_sample += now - elapsed
+		if elapsed >= STATS_WARMUP:
+			frames += 1
+			frame_ms_total += frame_ms
+			frame_ms_max = maxf(frame_ms_max, frame_ms)
+			var physics_ms: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			physics_ms_total += physics_ms
+			physics_ms_max = maxf(physics_ms_max, physics_ms)
 		elapsed = now
 		# Scripted behaviour cycling every 12 s.
 		var phase: float = fmod(elapsed, 12.0)
@@ -91,5 +111,9 @@ func _probe() -> void:
 	print("SUMMARY seconds=%.0f avg_fps=%.1f min_fps=%.1f max_draw_calls=%d max_static_mem=%.1fMB errors=%d warnings=%d" % [
 		elapsed, total / maxf(fps_samples.size(), 1), min_fps, max_draw_calls, max_static_mb,
 		counter.errors, counter.warnings])
+	var n: float = maxf(frames, 1)
+	print("FRAMES after %.0fs warm-up: count=%d avg_fps=%.1f avg_frame=%.2fms worst_frame=%.2fms avg_physics=%.2fms max_physics=%.2fms max_fps_setting=%d vsync=%d" % [
+		STATS_WARMUP, frames, frames / maxf(elapsed - STATS_WARMUP, 0.001), frame_ms_total / n, frame_ms_max,
+		physics_ms_total / n, physics_ms_max, Engine.max_fps, DisplayServer.window_get_vsync_mode()])
 	OS.remove_logger(counter)
 	quit(0 if counter.errors == 0 and counter.warnings == 0 else 1)
