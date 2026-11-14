@@ -6,7 +6,7 @@ Planning items only. Each phase starts only after the planner approves the previ
 |---|---|---|---|
 | 1 | Project foundation and player controller **(done)** | Project setup, intent pipeline, movement, camera, states, tests. | Player, intent sources, movement/crouch/state components, camera rig, test level |
 | 2 | Weapon system and shooting mechanics **(done, awaiting approval)** | Hitscan weapons behind server-authority-ready interfaces (projectiles deferred). | `scripts/weapons/`, `scripts/effects/`, weapon configs, fire/reload intents, ammo state |
-| 3 | Health, damage and elimination | Damage model, death and elimination flow. | HealthComponent, damage events, fall damage via `landed`, elimination signals |
+| 3 | Health, damage and elimination **(in progress)** | Damage model, hit zones, elimination, respawn, combat HUD and a **basic kill feed** (addendum C). | `scripts/combat/` (HealthState, Damageable, DamageSystem, RespawnController), combat HUD, kill feed; fall damage via `landed` stays unused |
 | 4 | Multiplayer networking foundation | Godot high-level multiplayer/ENet, dedicated-server capable; **tick rate decided here**. | `scripts/networking/`, NetworkIntentSource, server simulation, snapshots, prediction/reconciliation |
 | 5 | Team creation, joining and matchmaking | Lobby, team assignment by server, join flow. | Team manager, lobby UI, session config |
 | 6 | Multiplayer combat and synchronisation | Server-authoritative hits, lag compensation, replicated combat state. | Hit validation, rewind, replicated health/ammo |
@@ -14,7 +14,7 @@ Planning items only. Each phase starts only after the planner approves the previ
 | 8 | Headquarters and defensive systems | HQ objects and defences. | HQ entity, destructible state, defences |
 | 9 | Infiltration and sabotage mechanics | Sabotage interactions on the enemy HQ. | Interaction system, sabotage objectives |
 | 10 | Match management and victory conditions | Match flow, scoring, HQ-destroyed and score win conditions. | Match state machine, scoreboard |
-| 11 | UI, sound and gameplay feedback | Menus, HUD, audio, feedback. | `audio/`, HUD/menus, feedback events (hooking existing signals) |
+| 11 | UI, sound and gameplay feedback | Menus, HUD polish, audio, feedback; kill feed **polish, sound and layout only** (the basic feed exists since Phase 3). | `audio/`, HUD/menus, feedback events (hooking existing signals) |
 | 12 | Optimisation, security and final testing | Profiling, hardening, release testing. | Profiling passes, anti-cheat review, release build pipeline |
 
 ## Planner notes
