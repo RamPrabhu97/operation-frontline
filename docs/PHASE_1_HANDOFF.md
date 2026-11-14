@@ -94,7 +94,7 @@ e11229d Initial commit: Godot .gitignore and line-ending attributes
 - ~~No generic step-up~~: resolved in Phase 1.1 (see the closeout section).
 - **Spring arms update in the physics step** (an engine detail of `SpringArm3D`), while the rig moves every rendered frame. Because the render cap equals the physics rate (30), the arm collision result can trail the pivot by up to one tick. If the camera briefly clips a wall corner during fast turns, report it and the arm check can be replaced by a manual shape cast in `_process`.
 - **Spring arm length recovers instantly** when an obstruction clears (no ease-out). Follow and aim transitions are smoothed.
-- Crouch is hold-only (no toggle option yet).
+- ~~Crouch is hold-only~~: toggle option added in Phase 1.1 (`crouch_is_toggle`, default off).
 - The staircase steps are visual-only, so the feet appear to float up to 0.2 m above a tread's back edge.
 - No animations or character model (capsule plus a dark facing marker), as specified.
 - `tests/perf_probe.gd` stays in `tests/` (excluded from export) as a reusable tool. It is not part of `run_all`.

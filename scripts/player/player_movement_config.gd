@@ -12,6 +12,11 @@ extends Resource
 ## Below this horizontal speed a grounded player counts as idle.
 @export var idle_speed_threshold: float = 0.1
 
+@export_group("Stance input")
+## Off: hold crouch to stay crouched. On: press to switch stance.
+## Read only by the input source; the movement simulation just sees wants_crouch.
+@export var crouch_is_toggle: bool = false
+
 @export_group("Acceleration")
 @export var ground_acceleration: float = 30.0
 @export var ground_deceleration: float = 40.0

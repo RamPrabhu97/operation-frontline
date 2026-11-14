@@ -55,6 +55,7 @@ camera_config = ExtResource("3_cam_cfg")
 [node name="LocalInputSource" type="Node" parent="LocalControl" node_paths=PackedStringArray("look_input")]
 script = ExtResource("5_input")
 look_input = NodePath("../LookInput")
+movement_config = ExtResource("2_move_cfg")
 
 [node name="CameraRig" type="Node3D" parent="LocalControl"]
 script = ExtResource("6_rig")

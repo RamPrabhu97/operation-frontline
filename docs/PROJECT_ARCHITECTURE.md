@@ -88,7 +88,7 @@ No autoloads/singletons exist. Dependencies point one way: input → intent → 
 - All bindings are in the project.godot `[input]` section (one place, editable in the editor's Input Map, rebindable without code). There is no runtime registration script.
 - Actions: `move_forward/back/left/right` (WASD), `run` (Shift), `crouch` (Ctrl and C), `jump` (Space), `aim` (RMB), `release_mouse` (Escape), `capture_mouse` (LMB, only acts while released), `toggle_debug_overlay` (F3).
 - Keys use physical keycodes, so the layout follows key position on non-QWERTY keyboards.
-- Crouch is hold-to-crouch. A toggle option was not added in Phase 1.
+- Crouch is hold-to-crouch by default. `PlayerMovementConfig.crouch_is_toggle` (Phase 1.1, default off) switches to press-to-toggle. Only `LocalInputSource` reads it (via the pure `resolve_crouch()`, reusable by a future touch button), so the simulation only ever sees `wants_crouch`. The headroom rule still applies: toggling off under a low ceiling keeps the player crouched until clear.
 - Look: `LookInput` uses `InputEventMouseMotion.screen_relative` (independent of window stretch). Touch or stick look can later call `add_look_delta()`.
 
 ## 5. State management (two layers)

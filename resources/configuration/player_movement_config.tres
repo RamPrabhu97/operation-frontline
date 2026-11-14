@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_cfg")
+crouch_is_toggle = false
 walk_speed = 3.5
 run_speed = 6.5
 crouch_speed = 1.8
