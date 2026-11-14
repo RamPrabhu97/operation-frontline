@@ -1,8 +1,27 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/ammo_hud.gd" id="1_ammo"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="2_hud"]
+[ext_resource type="Resource" path="res://resources/configuration/combat_hud_config.tres" id="3_cfg"]
+[ext_resource type="Script" path="res://scripts/ui/health_hud.gd" id="4_health"]
+[ext_resource type="Script" path="res://scripts/ui/damage_flash.gd" id="5_flash"]
+[ext_resource type="Script" path="res://scripts/ui/hit_marker.gd" id="6_marker"]
+[ext_resource type="Script" path="res://scripts/ui/combat_message.gd" id="7_message"]
 
 [node name="HUD" type="CanvasLayer"]
+script = ExtResource("2_hud")
+config = ExtResource("3_cfg")
+
+[node name="DamageFlash" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.85, 0.05, 0.05, 0)
+script = ExtResource("5_flash")
 
 [node name="Crosshair" type="Control" parent="."]
 layout_mode = 3
@@ -80,3 +99,97 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 30
 horizontal_alignment = 2
+
+[node name="HitMarker" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+mouse_filter = 2
+script = ExtResource("6_marker")
+
+[node name="BarA" type="ColorRect" parent="HitMarker"]
+layout_mode = 0
+offset_left = -12.0
+offset_top = -1.5
+offset_right = 12.0
+offset_bottom = 1.5
+rotation = 0.785398
+pivot_offset = Vector2(12, 1.5)
+mouse_filter = 2
+
+[node name="BarB" type="ColorRect" parent="HitMarker"]
+layout_mode = 0
+offset_left = -12.0
+offset_top = -1.5
+offset_right = 12.0
+offset_bottom = 1.5
+rotation = -0.785398
+pivot_offset = Vector2(12, 1.5)
+mouse_filter = 2
+
+[node name="CombatMessage" type="Label" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -170.0
+offset_right = 320.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+script = ExtResource("7_message")
+
+[node name="HealthHud" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -84.0
+offset_right = 244.0
+offset_bottom = -20.0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("4_health")
+
+[node name="Value" type="Label" parent="HealthHud"]
+layout_mode = 0
+offset_right = 220.0
+offset_bottom = 40.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 30
+text = "100 / 100"
+
+[node name="BarBack" type="ColorRect" parent="HealthHud"]
+layout_mode = 0
+offset_top = 46.0
+offset_right = 220.0
+offset_bottom = 60.0
+mouse_filter = 2
+color = Color(0.1, 0.1, 0.1, 0.75)
+
+[node name="Fill" type="ColorRect" parent="HealthHud/BarBack"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.35, 0.85, 0.35, 1)

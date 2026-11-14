@@ -5,6 +5,7 @@ extends Node
 ## spawn_player() and do not change.
 
 signal player_spawned(player: Player)
+signal player_respawned(player: Player)
 
 @export var player_scene: PackedScene
 ## Node that spawned players are parented to (must be a Node3D at the world origin).
@@ -29,3 +30,12 @@ func spawn_player(peer_id: int, is_local: bool, spawn_transform: Transform3D) ->
 	DebugLog.info("Spawned %s at %s" % [player.name, spawn_transform.origin])
 	player_spawned.emit(player)
 	return player
+
+
+## Respawns an existing (eliminated) player at spawn_transform. The entity is
+## reused (same peer_id, signals and HUD wiring); Player.reset_for_respawn()
+## restores health, ammo, stance and state.
+func respawn_player(player: Player, spawn_transform: Transform3D) -> void:
+	player.reset_for_respawn(spawn_transform)
+	DebugLog.info("Respawned %s at %s" % [player.name, spawn_transform.origin])
+	player_respawned.emit(player)

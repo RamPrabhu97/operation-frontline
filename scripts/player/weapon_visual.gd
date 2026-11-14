@@ -22,6 +22,11 @@ func setup(inventory: WeaponInventory) -> void:
 	_show_slot(inventory.current_slot)
 
 
+## Shows the inventory's current slot again (after a respawn reset).
+func refresh() -> void:
+	_show_slot(_inventory.current_slot)
+
+
 func on_weapon_event(event: WeaponEvent) -> void:
 	if event.type == WeaponEvent.Type.SWITCH_STARTED:
 		visible = false

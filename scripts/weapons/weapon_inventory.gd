@@ -46,3 +46,19 @@ func find_by_id(weapon_id: StringName) -> WeaponDefinition:
 		if definition.weapon_id == weapon_id:
 			return definition
 	return null
+
+
+## Respawn: starting magazine and reserve for every slot, primary slot, READY,
+## timers and press tracking cleared. shot_index keeps counting so spread seeds
+## and future network ordering never repeat within a session.
+func reset() -> void:
+	for slot: int in slots.size():
+		ammo_in_magazine[slot] = slots[slot].magazine_size
+		ammo_reserve[slot] = slots[slot].reserve_ammo_start
+	current_slot = 0
+	state = State.READY
+	state_time_left = 0.0
+	cooldown = 0.0
+	pending_slot = NO_SLOT
+	fire_held_last_tick = false
+	dry_fired_this_press = false

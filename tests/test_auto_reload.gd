@@ -17,6 +17,7 @@ func run(_tree: SceneTree) -> void:
 	_test_empty_reserve()
 	_test_semi_pistol()
 	_test_switch_cancels()
+	_test_held_through_two_magazines()
 
 
 func _test_flag_on() -> void:
@@ -81,6 +82,21 @@ func _test_switch_cancels() -> void:
 	var after: Dictionary = _run(c, intent, 60)
 	check(switched.has(E.SWITCH_STARTED) and not after.has(E.RELOAD_FINISHED), "switching cancels the auto-started reload")
 	check(c.inventory.ammo_in_magazine[0] == 0 and c.inventory.ammo_reserve[0] == 90, "cancelled auto-reload changes no ammo")
+
+
+## Regression (found in Phase 3C): with the trigger held, the second empty
+## magazine must dry-fire and auto-reload again, not stall until a re-press.
+func _test_held_through_two_magazines() -> void:
+	var defs: Array[WeaponDefinition] = [rifle]
+	var c: WeaponController = WeaponController.new(WeaponInventory.new(defs))
+	var intent: PlayerIntent = PlayerIntent.new()
+	intent.wants_fire = true
+	# 30 shots (90 ticks) + reload (60) + 30 shots (90) + reload (60) + margin, trigger never released.
+	var counts: Dictionary = _run(c, intent, 330)
+	check(counts.get(E.RELOAD_STARTED, 0) == 2 and counts.get(E.DRY_FIRE, 0) == 2,
+			"held trigger: each empty magazine dry-fires and auto-reloads (reloads %d, dry %d)" % [
+			counts.get(E.RELOAD_STARTED, 0), counts.get(E.DRY_FIRE, 0)])
+	check(counts.get(E.FIRED, 0) >= 60 and c.inventory.ammo_reserve[0] == 30, "held trigger keeps firing across magazines")
 
 
 ## Single-slot controller with an empty magazine and the given reserve.

@@ -23,3 +23,13 @@ var collider: Object = null
 var distance: float = 0.0
 ## Carried from WeaponDefinition.damage_per_shot; DamageSystem applies it x zone multiplier.
 var damage: float = 0.0
+
+
+## A rejected result for a request (accepted stays false).
+static func rejected(request: ShotRequest, reason: StringName) -> ShotResult:
+	var result: ShotResult = ShotResult.new()
+	result.shooter_peer_id = request.shooter_peer_id
+	result.weapon_id = request.weapon_id
+	result.shot_index = request.shot_index
+	result.reject_reason = reason
+	return result

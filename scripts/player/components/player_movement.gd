@@ -16,6 +16,8 @@ var _config: PlayerMovementConfig
 var _crouch: PlayerCrouch
 var _time_since_grounded: float = 0.0
 var _jump_used: bool = false
+## Fed to step() while dead: no actions.
+var _neutral_intent: PlayerIntent = PlayerIntent.new()
 
 
 func _init(body: CharacterBody3D, config: PlayerMovementConfig, crouch: PlayerCrouch) -> void:
@@ -27,6 +29,24 @@ func _init(body: CharacterBody3D, config: PlayerMovementConfig, crouch: PlayerCr
 	_body.floor_max_angle = deg_to_rad(config.floor_max_angle_degrees)
 	_body.floor_constant_speed = true
 	_body.floor_block_on_wall = true
+
+
+## Dead tick: horizontal velocity zeroed and a neutral (no-action) intent, so
+## only gravity acts and the body stays grounded. The stance at death is kept
+## (a body does not stand up); respawn forces standing.
+func step_dead(delta: float) -> void:
+	_body.velocity.x = 0.0
+	_body.velocity.z = 0.0
+	_neutral_intent.wants_crouch = _crouch.is_crouched
+	step(_neutral_intent, delta)
+	_body.velocity.x = 0.0
+	_body.velocity.z = 0.0
+
+
+## Respawn: forget coyote time and jump state.
+func reset() -> void:
+	_time_since_grounded = 0.0
+	_jump_used = false
 
 
 func step(intent: PlayerIntent, delta: float) -> void:

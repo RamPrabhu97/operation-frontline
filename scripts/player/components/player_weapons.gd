@@ -29,6 +29,25 @@ func _init(body: CharacterBody3D, peer_id: int, definitions: Array[WeaponDefinit
 	_resolver = ShotResolver.new(body.get_rid())
 
 
+## Builds the component from the player's weapon slots (nulls skipped), warning
+## about invalid definitions. Returns null when there are no weapons or no
+## camera config (needed for shot validation).
+static func create(body: CharacterBody3D, peer_id: int, slots: Array, movement_config: PlayerMovementConfig,
+		camera_config: CameraConfig) -> PlayerWeapons:
+	var definitions: Array[WeaponDefinition] = []
+	for definition: WeaponDefinition in slots:
+		if definition != null:
+			for problem: String in definition.get_validation_errors():
+				push_warning("Player: weapon %s: %s" % [definition.weapon_id, problem])
+			definitions.append(definition)
+	if definitions.is_empty():
+		return null
+	if camera_config == null:
+		push_error("Player: camera_config is required for shot validation; weapons disabled.")
+		return null
+	return PlayerWeapons.new(body, peer_id, definitions, movement_config, camera_config)
+
+
 ## One simulation step. collision_height is the current capsule height (crouch-aware).
 func step(intent: PlayerIntent, delta: float, collision_height: float) -> void:
 	for event: WeaponEvent in _controller.step(intent, delta):

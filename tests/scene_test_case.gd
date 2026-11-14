@@ -16,10 +16,15 @@ var damage_events: Array[DamageEvent] = []
 var eliminations: Array[DamageEvent] = []
 
 
-func start(tree: SceneTree) -> void:
+## health_override replaces the session HealthConfig (e.g. a short respawn delay).
+func start(tree: SceneTree, health_override: HealthConfig = null) -> void:
 	tree_ref = tree
+	damage_events.clear()
+	eliminations.clear()
 	main = (load("res://scenes/main/main.tscn") as PackedScene).instantiate() as GameManager
 	(main.get_node("MouseCapture") as MouseCaptureController).capture_on_start = false
+	if health_override != null:
+		main.health_config = health_override
 	tree.root.add_child(main)
 	await ticks(1)
 	player = main.local_player

@@ -14,6 +14,8 @@ signal aiming_changed(is_aiming: bool)
 signal jumped
 signal weapon_event(event: WeaponEvent)
 signal shot_resolved(result: ShotResult)
+## After reset_for_respawn(): presentation refreshes (HUD, weapon visual).
+signal respawned
 
 @export var movement_config: PlayerMovementConfig
 ## Needed by the shot validator (aim-origin tolerance); same resource the camera uses.
@@ -34,15 +36,12 @@ var _crouch: PlayerCrouch
 var _movement: PlayerMovement
 var _locomotion: LocomotionStateMachine
 var _weapons: PlayerWeapons
-## Fed to movement while dead: no actions, so only gravity acts.
-var _neutral_intent: PlayerIntent = PlayerIntent.new()
-## collision_layer while alive; cleared while dead so shots and hazards pass through.
-var _alive_layer: int = 0
+var _life: PlayerLife
+var _look: LookInput
 
 @onready var _collision_shape: CollisionShape3D = $CollisionShape
 @onready var _visual: Node3D = $Visual
 @onready var _local_control: Node = $LocalControl
-@onready var _damageable: Damageable = $Damageable
 
 
 func _ready() -> void:
@@ -128,38 +127,51 @@ func get_tracer_start(result: ShotResult) -> Vector3:
 ## A dead shooter's requests are rejected.
 func resolve_shot(request: ShotRequest) -> ShotResult:
 	if not is_alive():
-		var rejected: ShotResult = ShotResult.new()
-		rejected.shooter_peer_id = request.shooter_peer_id
-		rejected.weapon_id = request.weapon_id
-		rejected.shot_index = request.shot_index
-		rejected.reject_reason = ShotValidator.SHOOTER_DEAD
-		return rejected
+		return ShotResult.rejected(request, ShotValidator.SHOOTER_DEAD)
 	return _weapons.resolve(request, _crouch.current_height())
 
 
-## True when the player has no health component (cannot die) or is alive.
+## True when the player has no health set up (cannot die) or is alive.
 func is_alive() -> bool:
-	return _damageable == null or _damageable.health == null or _damageable.is_alive()
+	return _life == null or _life.is_alive()
 
 
 ## Read-only for HUD/feedback; null when health is not set up.
 func get_damageable() -> Damageable:
-	return _damageable if _damageable != null and _damageable.health != null else null
+	return _life.damageable if _life != null else null
+
+
+## Respawn reset (authority). Called only through PlayerSpawner.respawn_player():
+## new transform, full health and starting ammo, standing, still, IDLE, not
+## aiming, intent cleared, hittable again.
+func reset_for_respawn(spawn_transform: Transform3D) -> void:
+	global_transform = spawn_transform
+	velocity = Vector3.ZERO
+	_crouch.force_stand()
+	_movement.reset()
+	_locomotion.reset()
+	intent.clear_actions()
+	intent.look_yaw = rotation.y
+	intent.look_pitch = 0.0
+	if _look != null:
+		_look.yaw = rotation.y
+		_look.pitch = 0.0
+	if _weapons != null:
+		_weapons.inventory.reset()
+	if _life != null:
+		_life.restore()
+	reset_physics_interpolation()
+	respawned.emit()
 
 
 func get_horizontal_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
 
 
-## Dead tick: velocity zeroed, movement runs with a neutral intent (gravity keeps
-## the body grounded), locomotion resolves from physics (IDLE once grounded),
-## weapons are not stepped.
+## Dead tick: the intent is ignored (gravity only), locomotion resolves from
+## physics (IDLE once grounded), weapons are not stepped.
 func _simulate_dead(delta: float) -> void:
-	velocity.x = 0.0
-	velocity.z = 0.0
-	_movement.step(_neutral_intent, delta)
-	velocity.x = 0.0
-	velocity.z = 0.0
+	_movement.step_dead(delta)
 	_locomotion.update(is_on_floor(), velocity, _crouch.is_crouched, false, false,
 			movement_config.idle_speed_threshold)
 
@@ -168,39 +180,28 @@ func _setup_health() -> void:
 	if health_config == null:
 		push_error("Player: health_config is not assigned; player cannot take damage.")
 		return
-	_alive_layer = collision_layer
-	_damageable.entity_id = peer_id
-	_damageable.display_name = "Player %d" % peer_id
-	_damageable.setup(self, _crouch.current_height, health_config)
-	_damageable.eliminated.connect(func(_event: DamageEvent) -> void: collision_layer = 0)
+	_life = PlayerLife.new(self, $Damageable as Damageable, peer_id, _crouch.current_height, health_config)
 
 
 func _setup_local_control() -> void:
-	var look: LookInput = _local_control.get_node("LookInput") as LookInput
+	_look = _local_control.get_node("LookInput") as LookInput
 	var rig: CameraRig = _local_control.get_node("CameraRig") as CameraRig
 	_intent_source = _local_control.get_node("LocalInputSource") as IntentSource
 	# Start looking the way the spawn point faces.
-	look.yaw = rotation.y
+	_look.yaw = rotation.y
 	intent.look_yaw = rotation.y
-	rig.follow(self, look)
+	rig.follow(self, _look)
 
 
 func _setup_weapons() -> void:
-	var definitions: Array[WeaponDefinition] = []
-	for definition: WeaponDefinition in [primary_weapon, secondary_weapon]:
-		if definition != null:
-			for problem: String in definition.get_validation_errors():
-				push_warning("Player: weapon %s: %s" % [definition.weapon_id, problem])
-			definitions.append(definition)
-	if definitions.is_empty():
+	_weapons = PlayerWeapons.create(self, peer_id, [primary_weapon, secondary_weapon],
+			movement_config, camera_config)
+	if _weapons == null:
 		return
-	if camera_config == null:
-		push_error("Player: camera_config is required for shot validation; weapons disabled.")
-		return
-	_weapons = PlayerWeapons.new(self, peer_id, definitions, movement_config, camera_config)
 	_weapons.weapon_event.connect(weapon_event.emit)
 	_weapons.shot_resolved.connect(shot_resolved.emit)
 	var weapon_visual: WeaponVisual = _visual.get_node_or_null("WeaponVisual") as WeaponVisual
 	if weapon_visual != null:
 		weapon_visual.setup(_weapons.inventory)
 		weapon_event.connect(weapon_visual.on_weapon_event)
+		respawned.connect(weapon_visual.refresh)

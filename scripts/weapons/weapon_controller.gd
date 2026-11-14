@@ -113,6 +113,9 @@ func _handle_fire(wants_fire: bool, delta: float) -> void:
 			inv.cooldown += definition.shot_interval()
 			inv.state = WeaponInventory.State.COOLDOWN
 			fired = true
+			# A shot ends any earlier empty spell, so a held trigger that empties the
+			# magazine again dry-fires (and auto-reloads) again.
+			inv.dry_fired_this_press = false
 			_events.append(WeaponEvent.new(WeaponEvent.Type.FIRED, inv.current_slot, inv.shot_index))
 			inv.shot_index += 1
 	# Cooldown advances after the fire check, so a shot at tick 0 with a 3-tick

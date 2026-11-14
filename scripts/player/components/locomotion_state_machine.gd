@@ -35,3 +35,15 @@ func update(is_grounded: bool, velocity: Vector3, is_crouched: bool, wants_run: 
 	if wants_aim != is_aiming:
 		is_aiming = wants_aim
 		aiming_changed.emit(is_aiming)
+
+
+## Respawn: back to IDLE and not aiming (signals fire only for real changes).
+func reset() -> void:
+	_last_airborne_vertical_velocity = 0.0
+	if state != LocomotionState.State.IDLE:
+		var old_state: LocomotionState.State = state
+		state = LocomotionState.State.IDLE
+		state_changed.emit(old_state, state)
+	if is_aiming:
+		is_aiming = false
+		aiming_changed.emit(false)

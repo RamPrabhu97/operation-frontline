@@ -42,6 +42,12 @@ func has_headroom() -> bool:
 	return not _body.test_move(_body.global_transform, Vector3.UP * rise)
 
 
+## Respawn: back to the standing capsule unconditionally (spawn points have headroom).
+func force_stand() -> void:
+	is_crouched = false
+	_apply_height(_config.standing_height)
+
+
 func current_height() -> float:
 	return _shape.height
 
