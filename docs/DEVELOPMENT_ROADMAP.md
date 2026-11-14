@@ -1,0 +1,23 @@
+# Operation Frontline — Development Roadmap
+
+Planning items only. Each phase starts only after the planner approves the previous handoff.
+
+| # | Phase | Scope (one line) | Main systems added |
+|---|---|---|---|
+| 1 | Project foundation and player controller | Project setup, intent pipeline, movement, camera, states, tests. | Player, intent sources, movement/crouch/state components, camera rig, test level |
+| 2 | Weapon system and shooting mechanics | Hitscan/projectile weapons behind server-authority-ready interfaces. | `scripts/combat/`, `scripts/weapons/`, weapon configs, fire/reload intents, ammo state |
+| 3 | Health, damage and elimination | Damage model, death and elimination flow. | HealthComponent, damage events, fall damage via `landed`, elimination signals |
+| 4 | Multiplayer networking foundation | Godot high-level multiplayer/ENet, dedicated-server capable; **tick rate decided here**. | `scripts/networking/`, NetworkIntentSource, server simulation, snapshots, prediction/reconciliation |
+| 5 | Team creation, joining and matchmaking | Lobby, team assignment by server, join flow. | Team manager, lobby UI, session config |
+| 6 | Multiplayer combat and synchronisation | Server-authoritative hits, lag compensation, replicated combat state. | Hit validation, rewind, replicated health/ammo |
+| 7 | Battlefield environment | Real map with a **performance budget per zone**. | Map scenes, team spawn sets, zone budgets |
+| 8 | Headquarters and defensive systems | HQ objects and defences. | HQ entity, destructible state, defences |
+| 9 | Infiltration and sabotage mechanics | Sabotage interactions on the enemy HQ. | Interaction system, sabotage objectives |
+| 10 | Match management and victory conditions | Match flow, scoring, HQ-destroyed and score win conditions. | Match state machine, scoreboard |
+| 11 | UI, sound and gameplay feedback | Menus, HUD, audio, feedback. | `audio/`, HUD/menus, feedback events (hooking existing signals) |
+| 12 | Optimisation, security and final testing | Profiling, hardening, release testing. | Profiling passes, anti-cheat review, release build pipeline |
+
+## Planner notes
+- Security/anti-cheat considerations and a **20-player performance test on the target hardware class must begin during phases 4–6**, not wait for phase 12.
+- Phases 2 and 3 must be designed so their logic can move server-side without rewrites: pure rule functions, intent-driven inputs, state changed only inside `Player.simulate()`-style authoritative ticks.
+- The simulation step is 30 Hz (Phase 1). Phase 4 picks the network tick with that in mind.

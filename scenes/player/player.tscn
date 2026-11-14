@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
+[ext_resource type="Resource" path="res://resources/configuration/player_movement_config.tres" id="2_move_cfg"]
+[ext_resource type="Resource" path="res://resources/configuration/camera_config.tres" id="3_cam_cfg"]
+[ext_resource type="Script" path="res://scripts/input/look_input.gd" id="4_look"]
+[ext_resource type="Script" path="res://scripts/input/local_input_source.gd" id="5_input"]
+[ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="6_rig"]
+[ext_resource type="Material" path="res://assets/materials/player_body.tres" id="7_body_mat"]
+[ext_resource type="Material" path="res://assets/materials/player_marker.tres" id="8_marker_mat"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+radius = 0.35
+height = 1.8
+radial_segments = 16
+rings = 4
+
+[sub_resource type="BoxMesh" id="BoxMesh_facing"]
+size = Vector3(0.2, 0.12, 0.3)
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_player")
+movement_config = ExtResource("2_move_cfg")
+
+[node name="CollisionShape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 0.9, 0)
+cast_shadow = 0
+mesh = SubResource("CapsuleMesh_body")
+surface_material_override/0 = ExtResource("7_body_mat")
+
+[node name="FacingMarker" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.5, -0.32)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_facing")
+surface_material_override/0 = ExtResource("8_marker_mat")
+
+[node name="LocalControl" type="Node" parent="."]
+
+[node name="LookInput" type="Node" parent="LocalControl"]
+script = ExtResource("4_look")
+camera_config = ExtResource("3_cam_cfg")
+
+[node name="LocalInputSource" type="Node" parent="LocalControl" node_paths=PackedStringArray("look_input")]
+script = ExtResource("5_input")
+look_input = NodePath("../LookInput")
+
+[node name="CameraRig" type="Node3D" parent="LocalControl"]
+script = ExtResource("6_rig")
+config = ExtResource("3_cam_cfg")
+
+[node name="ShoulderArm" type="SpringArm3D" parent="LocalControl/CameraRig"]
+rotation_degrees = Vector3(0, 90, 0)
+spring_length = 0.6
+
+[node name="ShoulderEnd" type="Node3D" parent="LocalControl/CameraRig/ShoulderArm"]
+
+[node name="BackPivot" type="Node3D" parent="LocalControl/CameraRig/ShoulderArm/ShoulderEnd"]
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="BackArm" type="SpringArm3D" parent="LocalControl/CameraRig/ShoulderArm/ShoulderEnd/BackPivot"]
+spring_length = 3.5
+
+[node name="Camera3D" type="Camera3D" parent="LocalControl/CameraRig/ShoulderArm/ShoulderEnd/BackPivot/BackArm"]
+fov = 70.0
+near = 0.1
+far = 200.0

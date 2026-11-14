@@ -1,0 +1,101 @@
+class_name Player
+extends CharacterBody3D
+## Player root. Orchestrates one simulation tick in a fixed order:
+##   intent source -> movement (incl. crouch, jump, facing) -> locomotion state.
+## It owns gameplay state; camera/UI only read it. Input and camera nodes live
+## under LocalControl and exist only on the locally controlled instance.
+
+signal locomotion_state_changed(old_state: LocomotionState.State, new_state: LocomotionState.State)
+signal landed(impact_speed: float)
+signal aiming_changed(is_aiming: bool)
+signal jumped
+
+@export var movement_config: PlayerMovementConfig
+## Network identity for later phases. Unused in Phase 1 (always 1).
+@export var peer_id: int = 1
+## True only on the instance this machine controls (input + camera active).
+@export var is_local: bool = true
+
+## The intent consumed this tick. Read-only for other systems.
+var intent: PlayerIntent = PlayerIntent.new()
+
+var _intent_source: IntentSource
+var _crouch: PlayerCrouch
+var _movement: PlayerMovement
+var _locomotion: LocomotionStateMachine
+
+@onready var _collision_shape: CollisionShape3D = $CollisionShape
+@onready var _visual: Node3D = $Visual
+@onready var _local_control: Node = $LocalControl
+
+
+func _ready() -> void:
+	if movement_config == null:
+		push_error("Player: movement_config is not assigned; player disabled.")
+		set_physics_process(false)
+		return
+	for problem: String in movement_config.get_validation_errors():
+		push_warning("Player: movement config: " + problem)
+
+	_crouch = PlayerCrouch.new(self, _collision_shape, _visual, movement_config)
+	_movement = PlayerMovement.new(self, movement_config, _crouch)
+	_locomotion = LocomotionStateMachine.new()
+	_movement.jumped.connect(jumped.emit)
+	_locomotion.state_changed.connect(locomotion_state_changed.emit)
+	_locomotion.landed.connect(landed.emit)
+	_locomotion.aiming_changed.connect(aiming_changed.emit)
+
+	if is_local:
+		_setup_local_control()
+	else:
+		_local_control.queue_free()
+		_local_control = null
+
+
+func _physics_process(delta: float) -> void:
+	if _intent_source != null:
+		_intent_source.fill_intent(intent)
+	simulate(intent, delta)
+
+
+## One authoritative simulation tick. Later the server calls this with intents
+## received over the network; the local client calls it for its own player.
+func simulate(tick_intent: PlayerIntent, delta: float) -> void:
+	_movement.step(tick_intent, delta)
+	_locomotion.update(is_on_floor(), velocity, _crouch.is_crouched,
+			tick_intent.wants_run, tick_intent.wants_aim, movement_config.idle_speed_threshold)
+
+
+## Replaces where intents come from (scripted tests now, network later).
+func set_intent_source(source: IntentSource) -> void:
+	_intent_source = source
+
+
+func get_locomotion_state() -> LocomotionState.State:
+	return _locomotion.state
+
+
+func is_aiming() -> bool:
+	return _locomotion.is_aiming
+
+
+func is_crouched() -> bool:
+	return _crouch.is_crouched
+
+
+func get_collision_height() -> float:
+	return _crouch.current_height()
+
+
+func get_horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+func _setup_local_control() -> void:
+	var look: LookInput = _local_control.get_node("LookInput") as LookInput
+	var rig: CameraRig = _local_control.get_node("CameraRig") as CameraRig
+	_intent_source = _local_control.get_node("LocalInputSource") as IntentSource
+	# Start looking the way the spawn point faces.
+	look.yaw = rotation.y
+	intent.look_yaw = rotation.y
+	rig.follow(self, look)

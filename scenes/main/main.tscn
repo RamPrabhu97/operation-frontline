@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/game_manager.gd" id="1_game"]
+[ext_resource type="PackedScene" path="res://scenes/environment/test_level.tscn" id="2_level"]
+[ext_resource type="Script" path="res://scripts/game/player_spawner.gd" id="3_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="Script" path="res://scripts/input/mouse_capture_controller.gd" id="5_mouse"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="6_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/debug_overlay.tscn" id="7_overlay"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_game")
+level_scene = ExtResource("2_level")
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="PlayerSpawner" type="Node" parent="." node_paths=PackedStringArray("spawn_parent")]
+script = ExtResource("3_spawner")
+player_scene = ExtResource("4_player")
+spawn_parent = NodePath("../World")
+
+[node name="MouseCapture" type="Node" parent="."]
+script = ExtResource("5_mouse")
+
+[node name="HUD" parent="." instance=ExtResource("6_hud")]
+
+[node name="DebugOverlay" parent="." instance=ExtResource("7_overlay")]

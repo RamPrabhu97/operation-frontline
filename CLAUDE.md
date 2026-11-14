@@ -1,0 +1,53 @@
+# Operation Frontline — context for Claude Code sessions
+
+## Vision
+Original third-person tactical military shooter. Two teams (3–10 players each, max 20)
+defend their own HQ while infiltrating and destroying the enemy's. Win by destroying
+the enemy HQ (primary) or on match score. Real human multiplayer, server-authoritative.
+Built in phases; a planner reviews each handoff. **Never start the next phase without approval.**
+Current phase: **1 (foundation + player controller)**. Read docs/PHASE_1_HANDOFF.md first.
+
+## Toolchain
+- Godot **4.7.2-stable** (standard, not .NET), portable:
+  `C:\Tools\Godot\4.7.2\Godot_v4.7.2-stable_win64.exe` (editor),
+  `C:\Tools\Godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe` (CLI/headless).
+- Export templates: `%APPDATA%\Godot\export_templates\4.7.2.stable\` (Windows x86_64 only).
+- Do not upgrade Godot mid-project. GDScript only, no addons/plugins.
+
+## Hardware constraints (dev machine)
+Celeron N4500 (2 cores), 8 GB RAM, integrated GPU. Compatibility renderer, 1280×720,
+max_fps 30, physics 30 Hz with interpolation, no shadows/post-processing, primitive meshes
+with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw calls, <600 MB.
+
+## Architecture rules (summary; full text in docs/PROJECT_ARCHITECTURE.md)
+- Input -> PlayerIntent -> simulation. Movement code never reads `Input`.
+- Movement/state are node-free RefCounted components; camera/UI only read state.
+- Server-authority ready: `Player.simulate(intent, delta)` is the one tick entry point;
+  `PlayerSpawner.spawn_player()` is the one spawn path; `peer_id`/`is_local` on Player.
+- Action names only via `InputActions` constants; bindings live in project.godot.
+- All tunables in `resources/configuration/*.tres`. No magic numbers in unrelated scripts.
+- Static typing everywhere, `class_name` on reusable scripts, scripts < ~200 lines,
+  signals between systems, no god-scripts, no unnecessary autoloads (there are none).
+- No `_process` on idle nodes, no per-frame allocations, no per-frame print (use DebugLog).
+
+## Folder map
+- `scenes/` main, player, environment (test level), ui (HUD, debug overlay)
+- `scripts/core` DebugLog · `scripts/input` actions, intent sources, look, mouse capture
+- `scripts/player` Player, intent, configs, math, camera rig · `scripts/player/components` movement, crouch, state machine
+- `scripts/game` GameManager, PlayerSpawner · `scripts/ui` debug overlay · `scripts/utilities` LevelBlock, LookMath
+- `resources/configuration` config .tres · `assets/materials` shared materials
+- `tests/` headless tests · `docs/` architecture, roadmap, handoffs
+
+## Commands (from the project root, Git Bash)
+```
+G=/c/Tools/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe
+$G --headless --path . --import                              # first run / after adding class_name scripts
+$G --headless --path . --script res://tests/run_all.gd       # all tests; exit code 0 = pass
+$G --path .                                                  # play
+$G --path . -e                                               # editor
+$G --headless --path . --export-release "Windows Desktop" build/OperationFrontline.exe
+```
+
+## Workflow
+Commit at each checkpoint with what was verified. Label verification honestly:
+AUTOMATED / RUN / MANUAL (user) / NOT TESTED. Stop after the phase and wait for approval.

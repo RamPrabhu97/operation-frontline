@@ -1,0 +1,256 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/utilities/level_block.gd" id="1_block"]
+[ext_resource type="Material" path="res://assets/materials/ground.tres" id="2_ground"]
+[ext_resource type="Material" path="res://assets/materials/wall.tres" id="3_wall"]
+[ext_resource type="Material" path="res://assets/materials/thin_wall.tres" id="4_thin"]
+[ext_resource type="Material" path="res://assets/materials/obstacle.tres" id="5_obstacle"]
+[ext_resource type="Material" path="res://assets/materials/crawl_gap.tres" id="6_crawl"]
+[ext_resource type="Material" path="res://assets/materials/ramp.tres" id="7_ramp"]
+[ext_resource type="Material" path="res://assets/materials/structure.tres" id="8_structure"]
+
+[sub_resource type="Environment" id="Environment_level"]
+background_mode = 1
+background_color = Color(0.56, 0.66, 0.76, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.78, 0.82, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 0
+
+[node name="TestLevel" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_level")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, -30, 0)
+light_energy = 1.0
+shadow_enabled = false
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+position = Vector3(0, 0.02, 0)
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+script = ExtResource("1_block")
+size = Vector3(60, 1, 60)
+material = ExtResource("2_ground")
+
+[node name="Perimeter" type="Node3D" parent="."]
+
+[node name="WallNorth" type="StaticBody3D" parent="Perimeter"]
+position = Vector3(0, 1.5, -30.5)
+script = ExtResource("1_block")
+size = Vector3(61, 3, 1)
+material = ExtResource("3_wall")
+
+[node name="WallSouth" type="StaticBody3D" parent="Perimeter"]
+position = Vector3(0, 1.5, 30.5)
+script = ExtResource("1_block")
+size = Vector3(61, 3, 1)
+material = ExtResource("3_wall")
+
+[node name="WallEast" type="StaticBody3D" parent="Perimeter"]
+position = Vector3(30.5, 1.5, 0)
+script = ExtResource("1_block")
+size = Vector3(1, 3, 60)
+material = ExtResource("3_wall")
+
+[node name="WallWest" type="StaticBody3D" parent="Perimeter"]
+position = Vector3(-30.5, 1.5, 0)
+script = ExtResource("1_block")
+size = Vector3(1, 3, 60)
+material = ExtResource("3_wall")
+
+[node name="Walls" type="Node3D" parent="."]
+
+[node name="ThinWall" type="StaticBody3D" parent="Walls"]
+position = Vector3(-6, 1.5, -4)
+script = ExtResource("1_block")
+size = Vector3(4, 3, 0.1)
+material = ExtResource("4_thin")
+
+[node name="CorridorWallA" type="StaticBody3D" parent="Walls"]
+position = Vector3(8, 1.5, -4)
+script = ExtResource("1_block")
+size = Vector3(0.5, 3, 8)
+material = ExtResource("3_wall")
+
+[node name="CorridorWallB" type="StaticBody3D" parent="Walls"]
+position = Vector3(9.6, 1.5, -4)
+script = ExtResource("1_block")
+size = Vector3(0.5, 3, 8)
+material = ExtResource("3_wall")
+
+[node name="CornerWallA" type="StaticBody3D" parent="Walls"]
+position = Vector3(-12, 1.5, 8)
+script = ExtResource("1_block")
+size = Vector3(6, 3, 0.5)
+material = ExtResource("3_wall")
+
+[node name="CornerWallB" type="StaticBody3D" parent="Walls"]
+position = Vector3(-14.75, 1.5, 5.25)
+script = ExtResource("1_block")
+size = Vector3(0.5, 3, 6)
+material = ExtResource("3_wall")
+
+[node name="Obstacles" type="Node3D" parent="."]
+
+[node name="Step030" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-6, 0.15, -12)
+script = ExtResource("1_block")
+size = Vector3(1.5, 0.3, 1.5)
+material = ExtResource("5_obstacle")
+
+[node name="Block050" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-3, 0.25, -12)
+script = ExtResource("1_block")
+size = Vector3(1.5, 0.5, 1.5)
+material = ExtResource("5_obstacle")
+
+[node name="Block100" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(0, 0.5, -12)
+script = ExtResource("1_block")
+size = Vector3(1.5, 1, 1.5)
+material = ExtResource("5_obstacle")
+
+[node name="Block150" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(3, 0.75, -12)
+script = ExtResource("1_block")
+size = Vector3(1.5, 1.5, 1.5)
+material = ExtResource("5_obstacle")
+
+[node name="Block250" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(6, 1.25, -12)
+script = ExtResource("1_block")
+size = Vector3(1.5, 2.5, 1.5)
+material = ExtResource("5_obstacle")
+
+[node name="CrawlGap" type="Node3D" parent="."]
+
+[node name="CrawlPillarL" type="StaticBody3D" parent="CrawlGap"]
+position = Vector3(12.3, 0.6, 4)
+script = ExtResource("1_block")
+size = Vector3(0.4, 1.2, 3)
+material = ExtResource("6_crawl")
+
+[node name="CrawlPillarR" type="StaticBody3D" parent="CrawlGap"]
+position = Vector3(15.7, 0.6, 4)
+script = ExtResource("1_block")
+size = Vector3(0.4, 1.2, 3)
+material = ExtResource("6_crawl")
+
+[node name="CrawlRoof" type="StaticBody3D" parent="CrawlGap"]
+position = Vector3(14, 1.4, 4)
+script = ExtResource("1_block")
+size = Vector3(3.8, 0.4, 3)
+material = ExtResource("6_crawl")
+
+[node name="RampArea" type="Node3D" parent="."]
+
+[node name="Ramp" type="StaticBody3D" parent="RampArea"]
+position = Vector3(-20, 1.27, 0)
+rotation_degrees = Vector3(20, 0, 0)
+script = ExtResource("1_block")
+size = Vector3(3, 0.2, 8)
+material = ExtResource("7_ramp")
+
+[node name="RampPlatform" type="StaticBody3D" parent="RampArea"]
+position = Vector3(-20, 1.365, -5.15)
+script = ExtResource("1_block")
+size = Vector3(3, 2.73, 3)
+material = ExtResource("8_structure")
+
+[node name="Staircase" type="Node3D" parent="."]
+
+[node name="Step1" type="StaticBody3D" parent="Staircase"]
+position = Vector3(-25, 0.1, 1.8)
+script = ExtResource("1_block")
+size = Vector3(2, 0.2, 0.4)
+material = ExtResource("8_structure")
+has_collision = false
+
+[node name="Step2" type="StaticBody3D" parent="Staircase"]
+position = Vector3(-25, 0.2, 1.4)
+script = ExtResource("1_block")
+size = Vector3(2, 0.4, 0.4)
+material = ExtResource("8_structure")
+has_collision = false
+
+[node name="Step3" type="StaticBody3D" parent="Staircase"]
+position = Vector3(-25, 0.3, 1)
+script = ExtResource("1_block")
+size = Vector3(2, 0.6, 0.4)
+material = ExtResource("8_structure")
+has_collision = false
+
+[node name="Step4" type="StaticBody3D" parent="Staircase"]
+position = Vector3(-25, 0.4, 0.6)
+script = ExtResource("1_block")
+size = Vector3(2, 0.8, 0.4)
+material = ExtResource("8_structure")
+has_collision = false
+
+[node name="Step5" type="StaticBody3D" parent="Staircase"]
+position = Vector3(-25, 0.5, 0.2)
+script = ExtResource("1_block")
+size = Vector3(2, 1, 0.4)
+material = ExtResource("8_structure")
+has_collision = false
+
+[node name="StairLanding" type="StaticBody3D" parent="Staircase"]
+position = Vector3(-25, 0.6, -1)
+script = ExtResource("1_block")
+size = Vector3(2, 1.2, 2)
+material = ExtResource("8_structure")
+
+[node name="StairRampCollider" type="StaticBody3D" parent="Staircase"]
+position = Vector3(-25, 0.555, 1.178)
+rotation_degrees = Vector3(26.565, 0, 0)
+script = ExtResource("1_block")
+size = Vector3(2, 0.1, 2.683)
+has_mesh = false
+
+[node name="Room" type="Node3D" parent="."]
+
+[node name="RoomBack" type="StaticBody3D" parent="Room"]
+position = Vector3(14, 1.4, -17.15)
+script = ExtResource("1_block")
+size = Vector3(6.6, 2.8, 0.3)
+material = ExtResource("8_structure")
+
+[node name="RoomLeft" type="StaticBody3D" parent="Room"]
+position = Vector3(10.85, 1.4, -14)
+script = ExtResource("1_block")
+size = Vector3(0.3, 2.8, 6.3)
+material = ExtResource("8_structure")
+
+[node name="RoomRight" type="StaticBody3D" parent="Room"]
+position = Vector3(17.15, 1.4, -14)
+script = ExtResource("1_block")
+size = Vector3(0.3, 2.8, 6.3)
+material = ExtResource("8_structure")
+
+[node name="RoomFrontL" type="StaticBody3D" parent="Room"]
+position = Vector3(12.05, 1.4, -10.85)
+script = ExtResource("1_block")
+size = Vector3(2.7, 2.8, 0.3)
+material = ExtResource("8_structure")
+
+[node name="RoomFrontR" type="StaticBody3D" parent="Room"]
+position = Vector3(15.95, 1.4, -10.85)
+script = ExtResource("1_block")
+size = Vector3(2.7, 2.8, 0.3)
+material = ExtResource("8_structure")
+
+[node name="RoomLintel" type="StaticBody3D" parent="Room"]
+position = Vector3(14, 2.5, -10.85)
+script = ExtResource("1_block")
+size = Vector3(1.2, 0.6, 0.3)
+material = ExtResource("8_structure")
+
+[node name="RoomRoof" type="StaticBody3D" parent="Room"]
+position = Vector3(14, 2.95, -14)
+script = ExtResource("1_block")
+size = Vector3(6.6, 0.3, 6.6)
+material = ExtResource("8_structure")
