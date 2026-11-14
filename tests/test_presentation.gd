@@ -5,6 +5,7 @@ extends "res://tests/test_case.gd"
 ## checks the HUD always matches the simulation and the pools never grow.
 
 const ScriptedIntentSource = preload("res://tests/scripted_intent_source.gd")
+const DT: float = 1.0 / 30.0
 
 var _tree: SceneTree
 var _main: GameManager
@@ -31,6 +32,8 @@ func run(tree: SceneTree) -> void:
 	_hud = _main.get_node("HUD/AmmoHud") as AmmoHud
 	_effects = _main.get_node("World/ShotEffects") as ShotEffects
 	_visual = _player.get_node("Visual/WeaponVisual") as WeaponVisual
+	# Effect lifetimes are driven explicitly, one fixed step per physics tick (see _ticks).
+	_effects.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.weapon_event.connect(func(event: WeaponEvent) -> void:
 		if event.type == WeaponEvent.Type.FIRED:
 			_shots += 1)
@@ -152,11 +155,9 @@ func _test_switch_and_pistol() -> void:
 
 
 func _test_effects_expire() -> void:
-	# Lifetimes run on _process time; wait on rendered frames, not physics ticks,
-	# so a physics catch-up burst (several ticks, no process frame) cannot flake this.
-	await _process_seconds(0.15)
+	await _ticks(4)
 	check(_count_visible(_effects.get_tracers()) == 0, "tracers hidden ~0.05 s after the last shot")
-	await _process_seconds(1.6)
+	await _ticks(50)
 	check(_count_visible(_effects.get_impacts()) == 0 and not _effects.is_processing(),
 			"impacts expire and the pool stops processing when idle")
 
@@ -176,7 +177,10 @@ func _count_visible(pool: Array[MeshInstance3D]) -> int:
 
 
 ## Advances physics ticks, aiming each tick from the real camera at the ground a
-## few metres ahead so every shot produces an impact.
+## few metres ahead so every shot produces an impact. Effects age by exactly one
+## physics step per tick (their own processing is disabled), so no check depends
+## on wall-clock frame times. physics_frame fires before nodes run their physics,
+## so a shot fired on tick k has been aged once when the test resumes on tick k+1.
 func _ticks(count: int) -> void:
 	for i: int in count:
 		if _rig != null:
@@ -184,12 +188,6 @@ func _ticks(count: int) -> void:
 			_next.aim_origin = _rig.get_aim_origin()
 			_next.aim_direction = (ahead - _next.aim_origin).normalized()
 		await _tree.physics_frame
+		if _effects != null:
+			_effects.advance(DT)
 
-
-## Waits until at least `seconds` of real time have passed across process frames.
-func _process_seconds(seconds: float) -> void:
-	var start: int = Time.get_ticks_usec()
-	await _tree.process_frame
-	while (Time.get_ticks_usec() - start) / 1000000.0 < seconds:
-		await _tree.process_frame
-	await _tree.process_frame

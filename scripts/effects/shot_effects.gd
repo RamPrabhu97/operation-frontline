@@ -71,6 +71,13 @@ func get_impacts() -> Array[MeshInstance3D]:
 
 
 func _process(delta: float) -> void:
+	advance(delta)
+
+
+## Ages every visible effect by `delta` seconds and hides expired ones. Called by
+## _process; tests call it directly with a fixed step (processing disabled) so
+## effect timing never depends on real frame times.
+func advance(delta: float) -> void:
 	_tick_pool(_tracers, _tracer_time, delta)
 	_tick_pool(_impacts, _impact_time, delta)
 	if _visible_count <= 0:
