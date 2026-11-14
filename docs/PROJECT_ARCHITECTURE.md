@@ -1,6 +1,6 @@
 # Operation Frontline — Project Architecture
 
-Status: Phase 1 (foundation and player controller). Godot 4.7.2, GDScript, Compatibility renderer.
+Status: Phase 2 (weapons and shooting) complete, awaiting planner approval. Godot 4.7.2, GDScript, Compatibility renderer.
 
 ## 1. Folder structure
 
@@ -9,13 +9,16 @@ res://
   assets/materials/            shared flat-colour StandardMaterial3D resources
   scenes/main/main.tscn        entry scene: GameManager + World + spawner + UI
   scenes/player/player.tscn    player (CharacterBody3D) incl. local-only control nodes
-  scenes/environment/          test_level.tscn (blockout of LevelBlock nodes)
-  scenes/ui/                   hud.tscn (crosshair), debug_overlay.tscn
+  scenes/environment/          test_level.tscn (blockout of LevelBlock nodes), shooting_target.tscn
+  scenes/ui/                   hud.tscn (crosshair, AmmoHud), debug_overlay.tscn
   scripts/core/                DebugLog (gated debug output)
   scripts/input/               InputActions, IntentSource, LocalInputSource, LookInput, MouseCaptureController
   scripts/player/              Player, PlayerIntent, LocomotionState, MovementMath,
-                               PlayerMovementConfig, CameraConfig, CameraRig
-  scripts/player/components/   PlayerMovement, PlayerCrouch, LocomotionStateMachine
+                               PlayerMovementConfig, CameraConfig, CameraRig, WeaponVisual
+  scripts/player/components/   PlayerMovement, PlayerCrouch, LocomotionStateMachine, PlayerWeapons
+  scripts/weapons/             WeaponDefinition, WeaponInventory, WeaponController, WeaponEvent, SpreadMath,
+                               ShotRequest, ShotValidator, ShotResolver, ShotResult
+  scripts/effects/             ShotEffects (tracer/impact pools), ShotEffectsConfig
   scripts/game/                GameManager, PlayerSpawner
   scripts/ui/                  DebugOverlay
   scripts/utilities/           LevelBlock (@tool blockout box), LookMath
@@ -26,8 +29,9 @@ res://
 
 Deviations from the planned layout, with reasons:
 - `scripts/ui/` added: the debug overlay needs a script and does not belong in player or game code.
-- `resources/player/` not created: nothing goes there in Phase 1 (rule: no empty folders).
-- Future folders (`networking/`, `combat/`, `weapons/`, `audio/`, ...) are created by the phase that needs them; see the roadmap.
+- `resources/player/` not created: nothing goes there yet (rule: no empty folders).
+- `scripts/combat/` (named in the roadmap for Phase 2) not created: all Phase 2 logic is weapon logic and lives in `scripts/weapons/`. `scripts/effects/` holds client-only shot presentation.
+- Future folders (`networking/`, `audio/`, ...) are created by the phase that needs them; see the roadmap.
 - `.gitignore` does not ignore `*.import`: Godot 4 recommends committing `.import` (and `.uid`) files. There are no imported assets yet.
 
 ## 2. Component responsibilities
@@ -122,8 +126,8 @@ Phase 1 implements no networking. The design leaves these seams:
 ## 8. Future integration points
 | System (phase) | Where it plugs in |
 |---|---|
-| Weapons/shooting (2) | Intent gains `wants_fire`/`wants_reload`; a `WeaponComponent` on Player runs in `simulate()` after movement and uses the facing plus look pitch. The crosshair HUD already exists. Rule logic is pure, as in `MovementMath`. |
-| Health/damage (3) | `HealthComponent` (RefCounted) on Player. `landed(impact_speed)` can feed fall damage. Damage is applied only by authority. |
+| Weapons/shooting (2) | Done: see §11. |
+| Health/damage (3) | `HealthComponent` (RefCounted) on Player. Damage is applied at `GameManager._dispatch_hit()` (the shot-result dispatch point) from `ShotResult.damage`. `landed(impact_speed)` can feed fall damage. Damage is applied only by authority. |
 | Networking (4) | `NetworkIntentSource` (an IntentSource), the server calling `simulate()`, state snapshots to clients, and spawning through `PlayerSpawner`. The tick rate is decided here (see §9). |
 | Teams/matchmaking (5) | `team_id` beside `peer_id`. GameManager grows into match/session management. |
 | Environment (7) | New level scenes with a `PlayerSpawn` (or team spawn sets), plus a per-zone draw-call budget. |
@@ -182,10 +186,10 @@ movement → locomotion state → weapons (`PlayerWeapons.step`). Weapons run la
 4. **Result.** A `ShotResult` is returned and `damage = damage_per_shot` is carried through. Nothing is applied in Phase 2. `GameManager` dispatches a resolved hit to the hit object if it implements `on_shot_hit(result)`; only `ShootingTarget` does (it counts hits). That dispatch point is where Phase 3 will apply damage.
 
 ### Input
-New actions: `fire` (LMB, held), `reload` (R), `weapon_primary` (1), `weapon_secondary` (2). `LocalInputSource` fills the intent. The aim ray comes from `CameraRig.get_aim_ray()` (camera position plus forward vector, i.e. the crosshair). The **recapture click does not fire**: a fire press that began while the mouse was released stays blocked until the button is released (pure `LocalInputSource.resolve_fire()`, unit-tested).
+New actions: `fire` (LMB, held), `reload` (R), `weapon_primary` (1), `weapon_secondary` (2). `LocalInputSource` fills the intent. The aim ray comes from `CameraRig.get_aim_origin()` / `get_aim_direction()` (camera position plus forward vector, i.e. the crosshair), read in the physics tick, so it is the camera as last rendered. Slots: 1 = primary (rifle), 2 = secondary (pistol). Fire is also ignored entirely while the mouse is released. The **recapture click does not fire**: a fire press that began while the mouse was released stays blocked until the button is released (pure `LocalInputSource.resolve_fire()`, unit-tested).
 
 ### Presentation budget (Celeron N4500)
-No particles. `ShotEffects` creates 16 tracer and 16 impact `MeshInstance3D`s once, sharing one unshaded material each, and recycles the oldest. There is no node creation or freeing per shot, and it processes only while an effect is visible. `WeaponVisual` is a box under the player's visual pivot, hidden while switching and never used as a ray origin. `AmmoHud` updates on weapon signals only. No camera recoil.
+No particles. `ShotEffects` (under `World`) creates 16 tracer and 16 impact `MeshInstance3D`s once, sharing one unshaded material and one mesh per pool, and recycles the oldest. Tracers are a unit-length box scaled along the shot (visible 0.05 s); impacts are a 0.12 m square facing the hit normal (visible 1.5 s). Physics interpolation is off for the pool, since effects are placed from the physics step. Tunables live in `shot_effects_config.tres`. GameManager connects every spawned player's `shot_resolved` to it, so remote players will draw through the same path later. There is no node creation or freeing per shot, and it processes only while an effect is visible. `WeaponVisual` is a box under the player's visual pivot (one mesh per slot, built once; sized by `visual_length`/`visual_width`; front end at the muzzle offset), hidden while switching and never used as a ray origin. `AmmoHud` updates on weapon signals only. No camera recoil.
 
 ### Allocation note
 Per shot, a few small RefCounted objects are created (`WeaponEvent`, `ShotRequest`, `ShotResult`, plus the Dictionary returned by `intersect_ray`), at ≤ 10 per second. No nodes are created. The controller reuses one event array, which is cleared each step, so the returned array is valid only until the next step.

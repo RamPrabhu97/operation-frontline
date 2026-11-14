@@ -4,8 +4,8 @@ Planning items only. Each phase starts only after the planner approves the previ
 
 | # | Phase | Scope (one line) | Main systems added |
 |---|---|---|---|
-| 1 | Project foundation and player controller | Project setup, intent pipeline, movement, camera, states, tests. | Player, intent sources, movement/crouch/state components, camera rig, test level |
-| 2 | Weapon system and shooting mechanics | Hitscan/projectile weapons behind server-authority-ready interfaces. | `scripts/combat/`, `scripts/weapons/`, weapon configs, fire/reload intents, ammo state |
+| 1 | Project foundation and player controller **(done)** | Project setup, intent pipeline, movement, camera, states, tests. | Player, intent sources, movement/crouch/state components, camera rig, test level |
+| 2 | Weapon system and shooting mechanics **(done, awaiting approval)** | Hitscan weapons behind server-authority-ready interfaces (projectiles deferred). | `scripts/weapons/`, `scripts/effects/`, weapon configs, fire/reload intents, ammo state |
 | 3 | Health, damage and elimination | Damage model, death and elimination flow. | HealthComponent, damage events, fall damage via `landed`, elimination signals |
 | 4 | Multiplayer networking foundation | Godot high-level multiplayer/ENet, dedicated-server capable; **tick rate decided here**. | `scripts/networking/`, NetworkIntentSource, server simulation, snapshots, prediction/reconciliation |
 | 5 | Team creation, joining and matchmaking | Lobby, team assignment by server, join flow. | Team manager, lobby UI, session config |
@@ -21,3 +21,4 @@ Planning items only. Each phase starts only after the planner approves the previ
 - Security/anti-cheat considerations and a **20-player performance test on the target hardware class must begin during phases 4–6**, not wait for phase 12.
 - Phases 2 and 3 must be designed so their logic can move server-side without rewrites: pure rule functions, intent-driven inputs, state changed only inside `Player.simulate()`-style authoritative ticks.
 - The simulation step is 30 Hz (Phase 1). Phase 4 picks the network tick with that in mind.
+- Phase 2 status (2026-11-14): complete, see docs/PHASE_2_HANDOFF.md. Phase 3 hooks into `GameManager._dispatch_hit()` using `ShotResult.damage`. Phase 6 replaces the local `Player.resolve_shot()` call with server-side resolution plus lag compensation; requests already carry `shot_index` and the aim ray.

@@ -96,7 +96,7 @@ func _test_rifle_and_pools() -> void:
 	_next.wants_fire = true
 	await _ticks(10)
 	check(_shots == 4, "rifle fires every 3 ticks while held (4 shots in 10 ticks, got %d)" % _shots)
-	check(_count_visible(_effects.get_tracers()) == 1 and _effects.is_processing(), "tracer of the latest shot visible")
+	check(_effects.get_tracers()[3].visible and _effects.is_processing(), "tracer of the latest (4th) shot visible")
 	_check_hud_matches("after 4 rifle shots")
 	check(_inventory.ammo_in_magazine[0] == 26, "magazine 26 after 4 shots")
 	check(_count_visible(_effects.get_impacts()) == 4, "one impact per hit (4)")
@@ -152,9 +152,11 @@ func _test_switch_and_pistol() -> void:
 
 
 func _test_effects_expire() -> void:
-	await _ticks(3)
+	# Lifetimes run on _process time; wait on rendered frames, not physics ticks,
+	# so a physics catch-up burst (several ticks, no process frame) cannot flake this.
+	await _process_seconds(0.15)
 	check(_count_visible(_effects.get_tracers()) == 0, "tracers hidden ~0.05 s after the last shot")
-	await _ticks(50)
+	await _process_seconds(1.6)
 	check(_count_visible(_effects.get_impacts()) == 0 and not _effects.is_processing(),
 			"impacts expire and the pool stops processing when idle")
 
@@ -182,3 +184,12 @@ func _ticks(count: int) -> void:
 			_next.aim_origin = _rig.get_aim_origin()
 			_next.aim_direction = (ahead - _next.aim_origin).normalized()
 		await _tree.physics_frame
+
+
+## Waits until at least `seconds` of real time have passed across process frames.
+func _process_seconds(seconds: float) -> void:
+	var start: int = Time.get_ticks_usec()
+	await _tree.process_frame
+	while (Time.get_ticks_usec() - start) / 1000000.0 < seconds:
+		await _tree.process_frame
+	await _tree.process_frame

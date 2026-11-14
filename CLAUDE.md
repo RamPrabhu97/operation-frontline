@@ -5,7 +5,8 @@ Original third-person tactical military shooter. Two teams (3–10 players each,
 defend their own HQ while infiltrating and destroying the enemy's. Win by destroying
 the enemy HQ (primary) or on match score. Real human multiplayer, server-authoritative.
 Built in phases; a planner reviews each handoff. **Never start the next phase without approval.**
-Current phase: **1 (foundation + player controller)**. Read docs/PHASE_1_HANDOFF.md first.
+Current phase: **2 (weapons and shooting) complete, awaiting planner approval**. Read docs/PHASE_2_HANDOFF.md first
+(and docs/PHASE_1_HANDOFF.md for the foundation).
 
 ## Toolchain
 - Godot **4.7.2-stable** (standard, not .NET), portable:
@@ -20,8 +21,10 @@ max_fps 30, physics 30 Hz with interpolation, no shadows/post-processing, primit
 with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw calls, <600 MB.
 
 ## Architecture rules (summary; full text in docs/PROJECT_ARCHITECTURE.md)
-- Input -> PlayerIntent -> simulation. Movement code never reads `Input`.
-- Movement/state are node-free RefCounted components; camera/UI only read state.
+- Input -> PlayerIntent -> simulation. Movement and weapon code never read `Input` or camera nodes.
+- Movement/state/weapon rules are node-free RefCounted components; camera/UI/effects only read state.
+- Shots: WeaponController decides if a shot happens, ShotResolver what it hit (physics step only).
+  Damage is carried in ShotResult but never applied before Phase 3.
 - Server-authority ready: `Player.simulate(intent, delta)` is the one tick entry point;
   `PlayerSpawner.spawn_player()` is the one spawn path; `peer_id`/`is_local` on Player.
 - Action names only via `InputActions` constants; bindings live in project.godot.
@@ -33,9 +36,10 @@ with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw
 ## Folder map
 - `scenes/` main, player, environment (test level), ui (HUD, debug overlay)
 - `scripts/core` DebugLog · `scripts/input` actions, intent sources, look, mouse capture
-- `scripts/player` Player, intent, configs, math, camera rig · `scripts/player/components` movement, crouch, state machine
-- `scripts/game` GameManager, PlayerSpawner · `scripts/ui` debug overlay · `scripts/utilities` LevelBlock, LookMath
-- `resources/configuration` config .tres · `assets/materials` shared materials
+- `scripts/player` Player, intent, configs, math, camera rig, weapon visual · `scripts/player/components` movement, crouch, state machine, weapons
+- `scripts/weapons` weapon definition/inventory/controller, spread, shot request/validator/resolver/result · `scripts/effects` tracer/impact pools
+- `scripts/game` GameManager, PlayerSpawner · `scripts/ui` debug overlay, ammo HUD · `scripts/utilities` LevelBlock, LookMath, ShootingTarget (test-only)
+- `resources/configuration` config .tres · `resources/weapons` rifle/pistol .tres · `assets/materials` shared materials
 - `tests/` headless tests · `docs/` architecture, roadmap, handoffs
 
 ## Commands (from the project root, Git Bash)
@@ -45,6 +49,7 @@ $G --headless --path . --import                              # first run / after
 $G --headless --path . --script res://tests/run_all.gd       # all tests; exit code 0 = pass
 $G --path .                                                  # play
 $G --path . -e                                               # editor
+$G --path . --script res://tests/perf_probe.gd -- --seconds=130 --fire   # perf probe (add --uncapped)
 $G --headless --path . --export-release "Windows Desktop" build/OperationFrontline.exe
 ```
 
