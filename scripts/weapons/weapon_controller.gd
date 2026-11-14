@@ -106,6 +106,8 @@ func _handle_fire(wants_fire: bool, delta: float) -> void:
 			if not inv.dry_fired_this_press:
 				inv.dry_fired_this_press = true
 				_events.append(WeaponEvent.new(WeaponEvent.Type.DRY_FIRE, inv.current_slot))
+				if definition.auto_reload_on_dry_fire:
+					_request_reload() # no-op when the reserve is empty
 		elif trigger and inv.cooldown <= EPSILON:
 			inv.ammo_in_magazine[inv.current_slot] -= 1
 			inv.cooldown += definition.shot_interval()

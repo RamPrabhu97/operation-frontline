@@ -106,9 +106,12 @@ func _test_rifle_and_pools() -> void:
 	check(_inventory.ammo_in_magazine[0] == 26, "magazine 26 after 4 shots")
 	check(_count_visible(_effects.get_impacts()) == 4, "one impact per hit (4)")
 	await _ticks(20)
+	# Measure steady firing only (ticks 30-75): the magazine empties at tick 87 and
+	# the auto-reload's one-time HUD/event objects would land inside the window.
 	var objects_before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
-	await _ticks(60)
+	await _ticks(45)
 	var objects_after: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	await _ticks(15)
 	_next.wants_fire = false
 	await _ticks(1)
 	check(_shots == 30 and _inventory.ammo_in_magazine[0] == 0, "magazine emptied by sustained fire (30 shots, got %d)" % _shots)

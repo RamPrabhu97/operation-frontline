@@ -9,6 +9,7 @@ const TESTS: Array[String] = [
 	"res://tests/test_movement_math.gd",
 	"res://tests/test_crouch_input.gd",
 	"res://tests/test_weapon_rules.gd",
+	"res://tests/test_auto_reload.gd",
 	"res://tests/test_spread.gd",
 	"res://tests/test_look_and_camera.gd",
 	"res://tests/test_smoke.gd",

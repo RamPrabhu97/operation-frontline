@@ -17,6 +17,8 @@ const MAX_SUPPORTED_RPM: float = 1800.0
 @export var reload_time: float = 1.4
 @export var switch_time: float = 0.4
 @export var max_range: float = 60.0
+## A dry-fire press on an empty magazine also starts a reload (only if reserve > 0).
+@export var auto_reload_on_dry_fire: bool = true
 
 @export_group("Spread")
 @export var base_spread_degrees: float = 1.0

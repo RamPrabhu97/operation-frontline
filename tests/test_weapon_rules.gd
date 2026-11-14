@@ -58,6 +58,9 @@ func _test_semi_and_auto() -> void:
 
 func _test_ammo_and_dry_fire() -> void:
 	var c: WeaponController = _controller()
+	var manual: WeaponDefinition = rifle.duplicate() # auto-reload: see test_auto_reload.gd
+	manual.auto_reload_on_dry_fire = false
+	c.inventory.slots[0] = manual
 	var intent: PlayerIntent = PlayerIntent.new()
 	intent.wants_fire = true
 	var counts: Dictionary = _run(c, intent, 200)
