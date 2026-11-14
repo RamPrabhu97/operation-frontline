@@ -202,7 +202,7 @@ Measured with `tests/startup_measure.sh` (Godot's `--print-fps`, timestamped fro
 - Frame times use millisecond-resolution timestamps.
 
 ### Task 5: Camera wall check (conditional)
-**Not started: waiting on the user's manual test.** As of this closeout, the user has not yet played the build, so there is no clipping report either way. Per the planner's condition, nothing was changed. The known issue (spring-arm results can trail the pivot by one 30 Hz tick, about 33 ms) stays documented in §9. If the user reports clipping, Task 5 is implemented as specified (per-frame sphere cast of 0.2 m in `_process`, ease-out, cast-distance test). If not, it is closed as a known limitation.
+**Skipped: the user reported no clipping.** After the 1.1 tasks, the user played the exported build: the thin wall, the corridor and the room interior, including fast turns. They saw no camera clipping. Per the planner's condition, the spring-arm implementation stays. The one-tick (about 33 ms) trailing remains documented as a known limitation in §9, to be revisited if it shows up in later maps.
 
 ### Phase 1.1 commits
 ```
@@ -215,3 +215,12 @@ fdf0a18 Phase 1.1 task 2: crouch toggle option (crouch_is_toggle, default off)
 
 ### Still MANUAL (user)
 Acceptance labels from §7 are unchanged. Still needing a human: movement feel, camera clipping (item 12), aim visuals, mouse capture/release, ramp/stairs feel, FPS with the editor open. New in 1.1: step-up smoothness on the 0.3 m step and the ceiling fixture, and playing with `crouch_is_toggle = true`.
+
+### User playtest (exported build, after Phase 1.1)
+The user played the full route in §11 and reported **every check passing**. That covered movement, run, jump, the step-up on the 0.3 m block (0.5 m blocks), crouch and crawl-gap headroom, ramp and stairs, the room, aiming, mouse release/recapture, and FPS (the F3 overlay showed 30). They saw **no camera clipping**.
+Per the planner's rule, the §7 acceptance labels are unchanged. This note records that the MANUAL (user) items were checked by the user and passed.
+
+**Observation for the planner (not a defect): the aim point shifts slightly when aiming in.** Aiming does not change the look angles. The camera moves 1.9 m closer along the view axis, which does not shift what is under the crosshair, and 0.15 m further right (`normal_shoulder_offset` 0.6 → `aim_shoulder_offset` 0.75), which does. Nearby surfaces therefore move a few pixels relative to the crosshair (about 8 px on a wall corner a few metres away); far targets barely move. Options:
+1. Keep it. This is standard over-the-shoulder behaviour, and in Phase 2 shots should use a camera ray through the crosshair so they hit what the crosshair shows.
+2. Set `aim_shoulder_offset = 0.6` in `camera_config.tres` (a config change only). Aim-in then becomes a pure zoom with no shift, but the character covers slightly more of the screen.
+No change was made; this is a feel decision for the planner.
