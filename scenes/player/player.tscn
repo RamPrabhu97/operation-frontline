@@ -12,6 +12,8 @@
 [ext_resource type="Resource" path="res://resources/weapons/pistol.tres" id="10_pistol"]
 [ext_resource type="Script" path="res://scripts/player/weapon_visual.gd" id="11_wvis"]
 [ext_resource type="Material" path="res://assets/materials/weapon.tres" id="12_wmat"]
+[ext_resource type="Resource" path="res://resources/configuration/health_config.tres" id="13_health"]
+[ext_resource type="Script" path="res://scripts/combat/damageable.gd" id="14_damageable"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -34,6 +36,7 @@ movement_config = ExtResource("2_move_cfg")
 camera_config = ExtResource("3_cam_cfg")
 primary_weapon = ExtResource("9_rifle")
 secondary_weapon = ExtResource("10_pistol")
+health_config = ExtResource("13_health")
 
 [node name="CollisionShape" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.9, 0)
@@ -57,6 +60,9 @@ surface_material_override/0 = ExtResource("8_marker_mat")
 cast_shadow = 0
 material_override = ExtResource("12_wmat")
 script = ExtResource("11_wvis")
+
+[node name="Damageable" type="Node" parent="."]
+script = ExtResource("14_damageable")
 
 [node name="LocalControl" type="Node" parent="."]
 

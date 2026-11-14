@@ -11,10 +11,12 @@
 [ext_resource type="Resource" path="res://resources/configuration/shot_effects_config.tres" id="9_fx_cfg"]
 [ext_resource type="Material" path="res://assets/materials/tracer.tres" id="10_tracer"]
 [ext_resource type="Material" path="res://assets/materials/impact.tres" id="11_impact"]
+[ext_resource type="Resource" path="res://resources/configuration/health_config.tres" id="12_health"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_game")
 level_scene = ExtResource("2_level")
+health_config = ExtResource("12_health")
 
 [node name="World" type="Node3D" parent="."]
 

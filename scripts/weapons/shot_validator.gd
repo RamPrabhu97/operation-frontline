@@ -6,6 +6,8 @@ const UNKNOWN_WEAPON: StringName = &"unknown_weapon"
 const NON_FINITE: StringName = &"non_finite"
 const NOT_NORMALISED: StringName = &"direction_not_normalised"
 const ORIGIN_TOO_FAR: StringName = &"aim_origin_too_far"
+## Set by Player.resolve_shot (the shooter, not the request, is invalid).
+const SHOOTER_DEAD: StringName = &"shooter_dead"
 
 
 ## definition: the shooter's weapon with request.weapon_id, or null if they have none.

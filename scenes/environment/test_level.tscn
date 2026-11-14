@@ -9,6 +9,10 @@
 [ext_resource type="Material" path="res://assets/materials/ramp.tres" id="7_ramp"]
 [ext_resource type="Material" path="res://assets/materials/structure.tres" id="8_structure"]
 [ext_resource type="PackedScene" path="res://scenes/environment/shooting_target.tscn" id="9_target"]
+[ext_resource type="PackedScene" path="res://scenes/environment/training_dummy.tscn" id="10_dummy"]
+[ext_resource type="Script" path="res://scripts/utilities/damage_volume.gd" id="11_volume"]
+[ext_resource type="Resource" path="res://resources/configuration/health_config.tres" id="12_health"]
+[ext_resource type="Material" path="res://assets/materials/hazard.tres" id="13_hazard"]
 
 [sub_resource type="Environment" id="Environment_level"]
 background_mode = 1
@@ -17,6 +21,12 @@ ambient_light_source = 2
 ambient_light_color = Color(0.75, 0.78, 0.82, 1)
 ambient_light_energy = 0.6
 tonemap_mode = 0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hazard"]
+size = Vector3(2.5, 2, 2.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hazard"]
+size = Vector3(2.5, 0.04, 2.5)
 
 [node name="TestLevel" type="Node3D"]
 
@@ -309,3 +319,41 @@ position = Vector3(10, 0.5, 13.4)
 script = ExtResource("1_block")
 size = Vector3(0.3, 1, 2.5)
 material = ExtResource("5_obstacle")
+
+[node name="Dummy11" parent="ShootingLane" instance=ExtResource("10_dummy")]
+position = Vector3(-14, 0, 23)
+
+[node name="Damageable" parent="ShootingLane/Dummy11" index="2"]
+entity_id = -101
+display_name = "Dummy 1"
+
+[node name="Dummy25" parent="ShootingLane" instance=ExtResource("10_dummy")]
+position = Vector3(0, 0, 24)
+
+[node name="Damageable" parent="ShootingLane/Dummy25" index="2"]
+entity_id = -102
+display_name = "Dummy 2"
+
+[node name="DummyCover" parent="ShootingLane" instance=ExtResource("10_dummy")]
+position = Vector3(11.2, 0, 14.3)
+
+[node name="Damageable" parent="ShootingLane/DummyCover" index="2"]
+entity_id = -103
+display_name = "Dummy 3"
+
+[node name="DamageVolume" type="Area3D" parent="."]
+position = Vector3(-6, 0, 12)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("11_volume")
+health_config = ExtResource("12_health")
+
+[node name="Shape" type="CollisionShape3D" parent="DamageVolume"]
+position = Vector3(0, 1, 0)
+shape = SubResource("BoxShape3D_hazard")
+
+[node name="Pad" type="MeshInstance3D" parent="DamageVolume"]
+position = Vector3(0, 0.02, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_hazard")
+surface_material_override/0 = ExtResource("13_hazard")

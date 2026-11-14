@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/utilities/training_dummy.gd" id="1_dummy"]
+[ext_resource type="Resource" path="res://resources/configuration/health_config.tres" id="2_health"]
+[ext_resource type="Material" path="res://assets/materials/dummy.tres" id="3_mat"]
+[ext_resource type="Material" path="res://assets/materials/target_flash.tres" id="4_flash"]
+[ext_resource type="Script" path="res://scripts/combat/damageable.gd" id="5_damageable"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dummy"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_dummy"]
+radius = 0.35
+height = 1.8
+radial_segments = 16
+rings = 4
+
+[node name="TrainingDummy" type="StaticBody3D"]
+script = ExtResource("1_dummy")
+health_config = ExtResource("2_health")
+flash_material = ExtResource("4_flash")
+
+[node name="CollisionShape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_dummy")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.9, 0)
+cast_shadow = 0
+mesh = SubResource("CapsuleMesh_dummy")
+material_override = ExtResource("3_mat")
+
+[node name="Damageable" type="Node" parent="."]
+script = ExtResource("5_damageable")
