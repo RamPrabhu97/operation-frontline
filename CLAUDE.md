@@ -5,8 +5,19 @@ Original third-person tactical military shooter. Two teams (3–10 players each,
 defend their own HQ while infiltrating and destroying the enemy's. Win by destroying
 the enemy HQ (primary) or on match score. Real human multiplayer, server-authoritative.
 Built in phases; a planner reviews each handoff. **Never start the next phase without approval.**
-Current phase: **2 + 2.1 closeout (weapons and shooting) complete, awaiting planner approval**. Read docs/PHASE_2_HANDOFF.md first
-(and docs/PHASE_1_HANDOFF.md for the foundation).
+Current phase: **3 (health, damage, elimination) in progress**. Read docs/DEVELOPMENT_STANDARDS.md,
+then docs/PHASE_2_HANDOFF.md (and docs/PHASE_1_HANDOFF.md for the foundation).
+
+## Development standards (summary; full text in docs/DEVELOPMENT_STANDARDS.md)
+1. Gameplay over graphics: capsules and cubes are fine; every feature must actually work.
+2. A feature is done only when it is playable in the real game, with a playable scenario in the main scene.
+3. One playable game: extend it, never fork demos; run_all after every significant change; play the
+   previous manual route (windowed, ≥ 1 min) before a checkpoint that touched shared code.
+4. Visual feedback is required (health, damage, eliminations, respawn countdown, ammo, kill feed), polish is not.
+5. Multiplayer is the goal: never fake networked players; dummies/hazards/targets are test fixtures.
+6. Do not expand the current phase; leave integration points only.
+7. Each phase ends with an exported build, a manual route and a handoff
+   with a "Status summary" (4 groups) and "Playable scenarios".
 
 ## Toolchain
 - Godot **4.7.2-stable** (standard, not .NET), portable:
