@@ -6,6 +6,11 @@ extends RefCounted
 
 signal jumped
 
+## Rises smaller than this are ignored (floor snapping already handles them).
+const STEP_MIN_HEIGHT: float = 0.02
+## Tiny extra lift so the capsule clears the ledge corner during the horizontal move.
+const STEP_CLEARANCE: float = 0.005
+
 var _body: CharacterBody3D
 var _config: PlayerMovementConfig
 var _crouch: PlayerCrouch
@@ -53,8 +58,49 @@ func step(intent: PlayerIntent, delta: float) -> void:
 		jumped.emit()
 
 	_body.velocity = Vector3(horizontal.x, vertical, horizontal.z)
+	if grounded and vertical <= 0.0:
+		_try_step_up(horizontal, delta)
 	_body.move_and_slide()
 	_update_facing(intent, wish, delta)
+
+
+## Small-ledge step-up. If this tick's horizontal motion is blocked by a wall-like
+## surface, and the body could stand on top of it within max_step_height (with
+## headroom), lift the body onto it. move_and_slide then does the horizontal move
+## and floor snapping keeps it there. Physics interpolation smooths the lift visually.
+func _try_step_up(horizontal: Vector3, delta: float) -> void:
+	if _config.max_step_height <= 0.0 or horizontal.length_squared() < 0.0001:
+		return
+	var from: Transform3D = _body.global_transform
+	var motion: Vector3 = horizontal * delta
+	var blocked: KinematicCollision3D = KinematicCollision3D.new()
+	if not _body.test_move(from, motion, blocked, 0.001, false, 4) or not _hits_wall(blocked):
+		return
+	var lift: Vector3 = Vector3.UP * _config.max_step_height
+	if _body.test_move(from, lift):
+		return # No headroom to rise.
+	var raised: Transform3D = from.translated(lift)
+	# Probe far enough that the capsule's axis ends up over the ledge.
+	var probe: Vector3 = horizontal.normalized() * (_config.capsule_radius + motion.length())
+	if _body.test_move(raised, probe):
+		return # Still blocked when raised: too tall to step.
+	var ahead: Transform3D = raised.translated(probe)
+	var ground: KinematicCollision3D = KinematicCollision3D.new()
+	if not _body.test_move(ahead, -lift, ground):
+		return
+	if ground.get_normal().angle_to(Vector3.UP) > _body.floor_max_angle:
+		return
+	var step_height: float = _config.max_step_height - ground.get_travel().length()
+	if step_height > STEP_MIN_HEIGHT:
+		_body.global_position.y += step_height + STEP_CLEARANCE
+
+
+func _hits_wall(collision: KinematicCollision3D) -> bool:
+	for i: int in collision.get_collision_count():
+		var normal: Vector3 = collision.get_normal(i)
+		if normal.y > -0.5 and normal.angle_to(Vector3.UP) > _body.floor_max_angle:
+			return true
+	return false
 
 
 ## Aiming: face the camera yaw. Otherwise: turn toward the movement direction.

@@ -25,6 +25,9 @@ func run(_tree: SceneTree) -> void:
 	var apex: float = movement.jump_velocity * movement.jump_velocity / (2.0 * movement.gravity)
 	check(apex > 0.5 and apex < 1.0, "jump apex %.2f m clears 0.5 m block but not 1.0 m" % apex)
 
+	check(movement.max_step_height > 0.3 and movement.max_step_height < 0.5,
+			"step height %.2f walks the 0.3 m step but not the 0.5 m block" % movement.max_step_height)
+
 	for action: StringName in InputActions.ALL:
 		check(InputMap.has_action(action), "InputMap has action '%s'" % action)
 	check(InputMap.action_get_events(InputActions.CROUCH).size() >= 2, "crouch has Ctrl and C bindings")

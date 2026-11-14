@@ -37,6 +37,8 @@ extends Resource
 @export var crouch_height: float = 1.1
 @export var floor_snap_length: float = 0.3
 @export var floor_max_angle_degrees: float = 46.0
+## Highest ledge the player walks up without jumping (0 disables step-up).
+@export var max_step_height: float = 0.35
 
 
 ## Returns human-readable problems; empty when the config is sane.
@@ -54,6 +56,8 @@ func get_validation_errors() -> PackedStringArray:
 		errors.append("crouch_height must be at least the capsule diameter")
 	if crouch_height >= standing_height:
 		errors.append("crouch_height must be lower than standing_height")
+	if max_step_height < 0.0 or max_step_height >= crouch_height * 0.5:
+		errors.append("max_step_height must be in [0, crouch_height / 2)")
 	if floor_max_angle_degrees <= 0.0 or floor_max_angle_degrees >= 89.0:
 		errors.append("floor_max_angle_degrees must be in (0, 89)")
 	return errors

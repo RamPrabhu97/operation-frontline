@@ -35,7 +35,7 @@ See `docs/PROJECT_ARCHITECTURE.md` §1 (with deviations and reasons). Summary:
 - No autoloads and no addons.
 
 ## 6. Implemented features
-- Test level: ground, perimeter, thin wall (0.1 m), 1.1 m corridor, corner, obstacles of 0.3/0.5/1.0/1.5/2.5 m, crawl gap with 1.2 m clearance, 20° ramp with platform, 5-step staircase (ramp collider), box room with 1.2 m door and roof, `PlayerSpawn` marker.
+- Test level: ground, perimeter, thin wall (0.1 m), 1.1 m corridor, corner, obstacles of 0.3/0.5/1.0/1.5/2.5 m, crawl gap with 1.2 m clearance, 20° ramp with platform, 5-step staircase (ramp collider), box room with 1.2 m door and roof, 0.3 m step under a 2.0 m ceiling (step-up headroom fixture, east), `PlayerSpawn` marker.
 - Movement: idle/walk/run/crouch/jump/fall/land; acceleration and deceleration; 30% air control; gravity with fall cap; floor snapping; camera-relative WASD; no diagonal speed-up; smooth facing (toward movement, or toward camera yaw while aiming); 0.1 s coyote time; no airborne re-jump; no jump while crouched.
 - Crouch: hold Ctrl or C; capsule 1.8 → 1.1 m with feet planted; refuses to stand under a low ceiling and stands automatically once clear; crouch overrides run.
 - Camera: over-the-shoulder rig with two collision-checked spring arms (sphere probe 0.2 m); mouse look with configurable sensitivity; pitch clamp −70°/+60°; no drift or roll; smooth follow; crouch pivot drop.
@@ -91,7 +91,7 @@ e11229d Initial commit: Godot .gitignore and line-ending attributes
 **Deviation from the checkpoint workflow:** 1A–1C were written in one pass and then verified together, rather than verified and committed one by one. Midway through Section 0, the permission classifier blocked running the downloaded Godot binary, so I wrote the code while blocked. Godot became runnable later in the session, and every check was then run against the complete code. The commit messages state what was verified.
 
 ## 9. Known issues and limitations
-- **No generic step-up.** The CharacterBody3D cannot walk up the 0.3 m step block; it must be jumped onto. Stairs work because they use a ramp collider over visual-only steps, which is the intended level-building rule. A step-up (for small ledges and kerbs) can be added to `PlayerMovement` if the planner wants it.
+- ~~No generic step-up~~: resolved in Phase 1.1 (see the closeout section).
 - **Spring arms update in the physics step** (an engine detail of `SpringArm3D`), while the rig moves every rendered frame. Because the render cap equals the physics rate (30), the arm collision result can trail the pivot by up to one tick. If the camera briefly clips a wall corner during fast turns, report it and the arm check can be replaced by a manual shape cast in `_process`.
 - **Spring arm length recovers instantly** when an obstruction clears (no ease-out). Follow and aim transitions are smoothed.
 - Crouch is hold-only (no toggle option yet).

@@ -254,3 +254,29 @@ position = Vector3(14, 2.95, -14)
 script = ExtResource("1_block")
 size = Vector3(6.6, 0.3, 6.6)
 material = ExtResource("8_structure")
+
+[node name="StepUnderCeiling" type="Node3D" parent="."]
+
+[node name="LowStep" type="StaticBody3D" parent="StepUnderCeiling"]
+position = Vector3(22, 0.15, -5.25)
+script = ExtResource("1_block")
+size = Vector3(2, 0.3, 1.5)
+material = ExtResource("5_obstacle")
+
+[node name="Ceiling" type="StaticBody3D" parent="StepUnderCeiling"]
+position = Vector3(22, 2.1, -4.5)
+script = ExtResource("1_block")
+size = Vector3(2.4, 0.2, 4)
+material = ExtResource("6_crawl")
+
+[node name="PillarL" type="StaticBody3D" parent="StepUnderCeiling"]
+position = Vector3(20.9, 1, -4.5)
+script = ExtResource("1_block")
+size = Vector3(0.2, 2, 4)
+material = ExtResource("6_crawl")
+
+[node name="PillarR" type="StaticBody3D" parent="StepUnderCeiling"]
+position = Vector3(23.1, 1, -4.5)
+script = ExtResource("1_block")
+size = Vector3(0.2, 2, 4)
+material = ExtResource("6_crawl")
