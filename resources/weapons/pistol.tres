@@ -20,3 +20,4 @@ moving_spread_speed_threshold = 0.5
 damage_per_shot = 20.0
 muzzle_offset = Vector3(0.25, 1.4, -0.45)
 visual_length = 0.3
+visual_offset = Vector3(0.3, -0.1, -0.1)

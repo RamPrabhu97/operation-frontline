@@ -2,8 +2,10 @@ class_name WeaponVisual
 extends MeshInstance3D
 ## Placeholder weapon mesh under the player's visual pivot (so it follows the
 ## crouch scale). One box mesh per slot is built once; the box's front end sits
-## at the definition's muzzle offset. Hidden while switching. Purely visual:
-## never used as a ray origin and never decides anything.
+## at the definition's muzzle offset plus its visual_offset/visual_rotation
+## (so it shows outside the capsule). Hidden while switching. Purely visual:
+## never used as a ray origin and never decides anything; shots keep using
+## WeaponDefinition.muzzle_offset.
 
 var _inventory: WeaponInventory
 var _meshes: Array[BoxMesh] = []
@@ -33,6 +35,14 @@ func _show_slot(slot: int) -> void:
 		return
 	var definition: WeaponDefinition = _inventory.slots[slot]
 	mesh = _meshes[slot]
-	# -Z is forward: centre the box half its length behind the muzzle.
-	position = definition.muzzle_offset + Vector3(0.0, 0.0, definition.visual_length * 0.5)
+	# -Z is forward: centre the box half its length behind the muzzle, then apply
+	# the visual-only offset and rotation.
+	position = definition.muzzle_offset + Vector3(0.0, 0.0, definition.visual_length * 0.5) \
+			+ definition.visual_offset
+	rotation_degrees = definition.visual_rotation_degrees
 	visible = true
+
+
+## World position of the box's front end (tests compare it with the shot muzzle).
+func get_front_position() -> Vector3:
+	return global_transform * Vector3(0.0, 0.0, -(mesh as BoxMesh).size.z * 0.5)

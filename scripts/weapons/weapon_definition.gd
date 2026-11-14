@@ -36,6 +36,11 @@ const MAX_SUPPORTED_RPM: float = 1800.0
 @export var visual_length: float = 0.3
 ## Width and height of the placeholder box mesh (presentation only).
 @export var visual_width: float = 0.08
+## Extra placement of the placeholder box relative to its muzzle-aligned spot, in
+## body space (presentation only: never used for the muzzle or any ray).
+@export var visual_offset: Vector3 = Vector3.ZERO
+## Rotation of the placeholder box in degrees (presentation only).
+@export var visual_rotation_degrees: Vector3 = Vector3.ZERO
 
 
 func shot_interval() -> float:
