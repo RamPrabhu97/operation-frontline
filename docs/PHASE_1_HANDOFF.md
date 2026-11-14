@@ -145,3 +145,73 @@ Planner decisions requested:
 3. Whether to add a crouch toggle option.
 
 Suggested next phase: **Phase 2: weapon system and shooting** (see `docs/DEVELOPMENT_ROADMAP.md`). Phase 2 is not started.
+
+---
+
+## Phase 1.1 closeout
+
+Planner-authorised fix-and-measure pass. One commit per task. `tests/run_all.gd` was green after every task: 7 files, 113 checks.
+
+### Task 1: Generic step-up (done)
+- `PlayerMovement._try_step_up()` plus `PlayerMovementConfig.max_step_height` (0.35 m). No other tuning values were needed. See architecture §3.
+- Only grounded and not rising. The trigger is a wall-like contact (steeper than the 46° floor angle). Headroom is checked for the *current* capsule. The top must be walkable. Uses only intent and body state.
+- Test fixture added to the level: a 0.3 m step under a 2.0 m ceiling (east of the corridor).
+- AUTOMATED (`tests/test_step_up.gd`, 9 checks):
+  - The 0.3 m step is walked onto without jumping.
+  - The 0.5 m block still blocks.
+  - No step-up while airborne, and the player steps up once grounded again.
+  - Standing is blocked by headroom; crouched steps up where the crouched capsule fits.
+  - The ramp still reaches its 2.73 m platform and the staircase its 1.2 m landing.
+  - The existing smoke test still passes.
+- Mutation checks: disabling step-up, or removing the grounded condition, makes the test fail.
+- The lift settles over about 3 ticks (the capsule rides the ledge edge), smoothed by interpolation. Visual smoothness: MANUAL (user).
+
+### Task 2: Crouch toggle (done)
+- `PlayerMovementConfig.crouch_is_toggle` (default `false`). `LocalInputSource.resolve_crouch()` turns presses into `wants_crouch`; movement code is unchanged and unaware of the mode. The headroom rule still applies.
+- AUTOMATED (`tests/test_crouch_input.gd`, 6 checks): default is hold; the hold sequence follows the key; toggle press/hold/release/press flips correctly. Playing with toggle on: MANUAL (user), set the flag in `player_movement_config.tres`.
+
+### Task 3: Startup stall (measured; no code change)
+Measured with `tests/startup_measure.sh` (Godot's `--print-fps`, timestamped from launch, 30 s per run). Cold means `%APPDATA%\Godot\app_userdata\Operation Frontline\shader_cache` was deleted first.
+
+| Run | Cache | Launch → first FPS report | After that |
+|---|---|---|---|
+| Editor binary (`--path .`) | cold | 23.4 s | 30 FPS in every report |
+| Editor binary | warm | 4.4 s | 30 FPS, regular |
+| Exported exe | cold | 23.3 s | 30 FPS in every report |
+| Exported exe | warm | 5.9 s | 30 FPS, regular |
+
+- **Cause:** one-time shader compilation, of Godot's built-in GLES3 shaders and ANGLE's translation of them to Direct3D 11 (cached in `shader_cache/` subfolders and `shader_cache/EGL`). The roughly 19 s happens **before the first frame**, so it lands during load, not play. After the cache is written, startup is about 4–6 s.
+- **No warm-up added.** All 9 shared materials differ only in albedo colour, so they compile to a single scene shader, and it is already compiled before the first frame. A per-material warm-up in `GameManager` would add code without removing any cost. Per the planner's rule, this is documented and no workaround was added.
+- Caveat: in the cold runs the FPS lines arrived at irregular intervals for about 25 s, though every line reported 30 FPS. The most likely cause is the timestamping shell pipe being delayed while the shader cache was written to disk (the warm runs are regular). This was not proven.
+- Exported players get the same cold cost on their first launch only. This is a candidate for a "compiling shaders" loading screen in Phase 11 (UI), not a Phase 1 item.
+
+### Task 4: Performance headroom (measurement only)
+`perf_probe.gd --seconds=60 --uncapped`: max_fps 0 and vsync off **at runtime only**. `project.godot` was never modified and still has `max_fps=30`, which `git diff` confirms. Same scripted run/walk/crouch/aim/jump route.
+
+| Metric (after a 5 s warm-up) | Value |
+|---|---|
+| Average FPS | **261.8** (5 s samples: 229–279) |
+| Average frame time | **3.82 ms** (budget at 30 FPS: 33.3 ms, about 8.7× headroom) |
+| Worst frame time | **60 ms** (isolated spike; a 12 s check run saw one 84 ms frame) |
+| Physics step time (`TIME_PHYSICS_PROCESS`) | **avg 1.10 ms, max 3.19 ms** |
+| Draw calls | ≤ 38 |
+| Errors / warnings | 0 / 0 |
+
+- Physics step time **is** reportable via Godot's monitors in a windowed run (shown above). The `TIME_PROCESS` monitor was dropped from the probe because it read higher than the whole frame time, so it is not a reliable per-frame figure.
+- The isolated 60–85 ms spikes were not investigated. They are most likely OS scheduling on the 2-core CPU. At the 30 FPS cap, the capped 130 s run held 30 FPS in every 5 s sample. Worth watching in the Phase 4–6 20-player tests.
+- Frame times use millisecond-resolution timestamps.
+
+### Task 5: Camera wall check (conditional)
+**Not started: waiting on the user's manual test.** As of this closeout, the user has not yet played the build, so there is no clipping report either way. Per the planner's condition, nothing was changed. The known issue (spring-arm results can trail the pivot by one 30 Hz tick, about 33 ms) stays documented in §9. If the user reports clipping, Task 5 is implemented as specified (per-frame sphere cast of 0.2 m in `_process`, ease-out, cast-distance test). If not, it is closed as a known limitation.
+
+### Phase 1.1 commits
+```
+37a5245 Phase 1.1 task 1: generic step-up for small ledges
+fdf0a18 Phase 1.1 task 2: crouch toggle option (crouch_is_toggle, default off)
+08a6544 Phase 1.1 task 3: startup stall measurement (no code change)
+38aace9 Phase 1.1 task 4: headroom measurement (perf_probe --uncapped)
+(next)  Phase 1.1: closeout section in handoff
+```
+
+### Still MANUAL (user)
+Acceptance labels from §7 are unchanged. Still needing a human: movement feel, camera clipping (item 12), aim visuals, mouse capture/release, ramp/stairs feel, FPS with the editor open. New in 1.1: step-up smoothness on the 0.3 m step and the ceiling fixture, and playing with `crouch_is_toggle = true`.
