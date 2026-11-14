@@ -21,4 +21,4 @@ Planning items only. Each phase starts only after the planner approves the previ
 - Security/anti-cheat considerations and a **20-player performance test on the target hardware class must begin during phases 4–6**, not wait for phase 12.
 - Phases 2 and 3 must be designed so their logic can move server-side without rewrites: pure rule functions, intent-driven inputs, state changed only inside `Player.simulate()`-style authoritative ticks.
 - The simulation step is 30 Hz (Phase 1). Phase 4 picks the network tick with that in mind.
-- Phase 2 status (2026-11-14): complete, see docs/PHASE_2_HANDOFF.md. Phase 3 hooks into `GameManager._dispatch_hit()` using `ShotResult.damage`. Phase 6 replaces the local `Player.resolve_shot()` call with server-side resolution plus lag compensation; requests already carry `shot_index` and the aim ray.
+- Phase 2 status (2026-11-15): complete incl. the 2.1 closeout, see docs/PHASE_2_HANDOFF.md. Phase 3 hooks into `GameManager._dispatch_hit()` using `ShotResult.damage`. Phase 6 replaces the local `Player.resolve_shot()` call with server-side resolution plus lag compensation; requests already carry `shot_index` and the aim ray.

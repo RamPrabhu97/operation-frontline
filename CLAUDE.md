@@ -5,7 +5,7 @@ Original third-person tactical military shooter. Two teams (3–10 players each,
 defend their own HQ while infiltrating and destroying the enemy's. Win by destroying
 the enemy HQ (primary) or on match score. Real human multiplayer, server-authoritative.
 Built in phases; a planner reviews each handoff. **Never start the next phase without approval.**
-Current phase: **2 (weapons and shooting) complete, awaiting planner approval**. Read docs/PHASE_2_HANDOFF.md first
+Current phase: **2 + 2.1 closeout (weapons and shooting) complete, awaiting planner approval**. Read docs/PHASE_2_HANDOFF.md first
 (and docs/PHASE_1_HANDOFF.md for the foundation).
 
 ## Toolchain
@@ -47,6 +47,7 @@ with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw
 G=/c/Tools/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe
 $G --headless --path . --import                              # first run / after adding class_name scripts
 $G --headless --path . --script res://tests/run_all.gd       # all tests; exit code 0 = pass
+tests/repeat_suite.sh 30 [parallel]                          # suite N times, logs in tests/logs/
 $G --path .                                                  # play
 $G --path . -e                                               # editor
 $G --path . --script res://tests/perf_probe.gd -- --seconds=130 --fire   # perf probe (add --uncapped)

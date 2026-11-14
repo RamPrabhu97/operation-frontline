@@ -102,12 +102,12 @@ Per-checkpoint commits:
 ```
 
 ## 9. Known issues and limitations
-- **The placeholder weapon is mostly hidden from the default camera.** The muzzle offset (x 0.25 m) is inside the capsule radius (0.35 m) on purpose, so the muzzle stays inside the body silhouette for the wall checks. The box therefore pokes forward out of the capsule's front and is hard to see from behind the shoulder. It is visible from the side. If it should read better, a purely visual offset could be added (the visual is never a ray origin). Planner decision 3.
-- **One intermittent test failure, cause not confirmed.** Early in 2D, `test_presentation` failed once in about 18 runs, and its failure lines were not captured. The likely cause was three checks that counted physics ticks while effect lifetimes run on `_process` time; a physics catch-up burst on this 2-core CPU breaks that assumption. Those checks now wait on rendered-frame time. Before the change, the unmodified test then passed 14 runs in a row. After the change it passed 6 sequential runs and 6 more with three suites running in parallel (CPU contention). Because the original failure never reproduced, the fix is unconfirmed; please report any recurrence.
-- **Tracer duration of 0.05 s is 1–2 frames at 30 FPS.** It may read as a flicker; whether that is readable is a MANUAL item (the value is config).
+- ~~**The placeholder weapon is mostly hidden from the default camera.**~~ Resolved in Phase 2.1 task 4 (visual-only offset). Original note: The muzzle offset (x 0.25 m) is inside the capsule radius (0.35 m) on purpose, so the muzzle stays inside the body silhouette for the wall checks. The box therefore pokes forward out of the capsule's front and is hard to see from behind the shoulder. It is visible from the side. If it should read better, a purely visual offset could be added (the visual is never a ray origin). Planner decision 3.
+- ~~**One intermittent test failure, cause not confirmed.**~~ Resolved in Phase 2.1 task 1: the real cause was found and fixed (see the closeout). Original note: Early in 2D, `test_presentation` failed once in about 18 runs, and its failure lines were not captured. The likely cause was three checks that counted physics ticks while effect lifetimes run on `_process` time; a physics catch-up burst on this 2-core CPU breaks that assumption. Those checks now wait on rendered-frame time. Before the change, the unmodified test then passed 14 runs in a row. After the change it passed 6 sequential runs and 6 more with three suites running in parallel (CPU contention). Because the original failure never reproduced, the fix is unconfirmed; please report any recurrence.
+- ~~**Tracer duration of 0.05 s is 1–2 frames at 30 FPS.**~~ Now 0.10 s (Phase 2.1 task 2). Original note: It may read as a flicker; whether that is readable is a MANUAL item (the value is config).
 - **Aim ray is the camera as last rendered** (read at the physics tick). At 30 FPS = 30 Hz this is at most one frame old.
 - **Small object-count rise at start** (+6 over the first ~50 s, then flat under continuous fire). It does not scale with shots, so it is engine warm-up, not a leak.
-- No auto-reload on dry fire (optional in the plan, not added). No input buffering for a SEMI press during cooldown (the press is dropped).
+- ~~No auto-reload on dry fire~~ (added in Phase 2.1 task 3). No input buffering for a SEMI press during cooldown (the press is dropped).
 - **Hip fire at 50 m with the rifle** has a cone radius of about 1.3 m, so it can miss the 50 m target even with the crosshair on it. That is the configured spread, not a bug; aimed (0.25°) it is about 0.2 m.
 - `perf_probe --fire` refills the reserve when it runs dry (probe only, so the 2-minute run keeps firing). Game code never does this.
 
@@ -145,26 +145,102 @@ From Git Bash in the project root (`G=/c/Tools/Godot/4.7.2/Godot_v4.7.2-stable_w
 
 **Controls:** WASD move · Shift run · Ctrl/C crouch · Space jump · RMB aim · **LMB fire · R reload · 1 rifle · 2 pistol** · Esc release mouse · click recapture · F3 debug overlay.
 
-**Manual test route (about 5 minutes):**
+**Manual test route (about 5 minutes).** Use a USB mouse: on a laptop touchpad, Windows ignores pointer movement while a key is held, so you cannot turn while moving.
 1. Spawn and press F3. Bottom-right should read **Rifle, 30 / 90**.
 2. Shooting lane: find the orange targets and the low grey wall. Hold LMB at the ~11 m target: rapid fire; the target flashes yellow on each hit; dark impact squares stay for about 1.5 s; thin tracers flick from the weapon. Check that the impacts land under the crosshair.
 3. Repeat at the ~25 m and ~50 m targets and the small target: once from the hip and once holding RMB. Aimed shots should group tightly; hip shots spread more, and more again while moving.
 4. Cover target: aim at its top over the low wall (hits the target), then at the part behind the wall (impacts on the wall).
-5. Empty the magazine. The ammo reaches 0 and further presses do nothing. Press R: RELOADING appears for 2 s, then 30 / 60.
+5. Empty the magazine. On the next press with 0 rounds, RELOADING appears by itself (auto-reload) for 2 s, then 30 / 60. R also reloads a part-empty magazine.
 6. Press 2: the weapon box disappears briefly and the HUD shows Pistol 12 / 48. Holding LMB fires once; each click fires once. Press 1 mid-reload: the reload is cancelled and the rifle ammo is as you left it.
 7. Stand close to the thin pale wall with its edge just beside you, and aim past the edge at something far. Shots should hit the wall, not pass through it.
 8. Fire while walking, running, crouched, jumping and aiming. Movement should feel exactly as before.
 9. Press Escape and click LMB to recapture: **no shot**. Keep holding after the capture: still no shot until you release and press again.
-10. Throughout, F3 FPS should hold around 30. Also judge: tracer readability (0.05 s), impact visibility, reload/switch timing feel, and whether the HUD is readable.
+10. Throughout, F3 FPS should hold around 30. Also judge: tracer readability (0.10 s), impact visibility, reload/switch timing feel, and whether the HUD is readable.
 
 ## 12. Readiness for Phase 3
 **Phase 2 is complete and ready for review.** The open items are the MANUAL (user) checks in §7 and §11: feel, visual crosshair/impact match, tracer readability, the real recapture click, and FPS with the editor open.
 
-Planner decisions requested:
-1. **Tracer duration**: keep 0.05 s (1–2 frames at 30 FPS) or lengthen (config only)?
-2. **Auto-reload on dry fire**: currently off (R required). Add it as one config flag?
-3. **Weapon placeholder visibility**: add a visual-only offset so the box is visible from the shoulder camera, or leave it (models arrive later)?
-4. **Dynamic crosshair** for spread (optional in the plan, not done): wanted before Phase 11?
-5. **"No fire while sprinting"**: currently allowed in every state (deliberate). Keep?
+Planner decisions (recorded in Phase 2.1):
+1. **Tracer duration:** 0.10 s (done, task 2).
+2. **Auto-reload on dry fire:** added, `auto_reload_on_dry_fire` default on (done, task 3).
+3. **Weapon placeholder visibility:** visual-only offset added (done, task 4).
+4. **Dynamic crosshair:** deferred to Phase 11 (UI).
+5. **Fire while sprinting:** stays allowed in every state; revisit in Phases 6 and 10.
 
 Phase 3 (health, damage, elimination) is **not started**. The intended hook is `GameManager._dispatch_hit()` with `ShotResult.damage` on the authority.
+
+---
+
+## Phase 2.1 closeout
+
+Planner-authorised closeout, one commit per task. `tests/run_all.gd` was green after every task. Final suite: **13/13 files, 249 checks**.
+
+### Task 1: Flaky test investigation (cause found and fixed)
+- **Runs before the fix:** 30 sequential runs of the full suite, each with its full output captured in `tests/logs/` (git-ignored): **28 passed, 2 failed** (runs 08 and 21). Both failures were the same check in `test_presentation`: "tracer of the latest (4th) shot visible". The 10 contention runs were done after the fix, since the cause was already found.
+- **Real cause:** `SceneTree.physics_frame` fires *before* nodes run their physics. So when the test resumed after its 10th tick, the 4th shot (fired one tick earlier) had already been aged by at least one `_process` frame, using **real** elapsed time. Any frame longer than the tracer's 50 ms lifetime expired it before the check. That happens with a hitch, or other load on the 2-core CPU; the game exe was also running during some of these runs. The 2D theory ("physics catch-up burst") was wrong, and the 2D change did not fix it.
+- **Fix:** the aging logic moved into `ShotEffects.advance(delta)`, which `_process` calls. `test_presentation` disables the pool's own processing and calls `advance(1/30)` once per physics tick. Every effect-timing check now depends only on tick counts, never on wall-clock time or CPU speed. The real-time wait helper from 2D was removed.
+- **Cause confirmed:** with a forced 200 ms stall inserted before the check, the old real-time setup fails with the same message every time, and the fixed one passes.
+- **Runs after the fix:** **30/30 sequential, and 10/10 with a second suite running in parallel** (the 10 load suites also passed): 50/50 green.
+- **Re-run tool:** `tests/repeat_suite.sh N [parallel]` runs the suite N times, saves every log to `tests/logs/`, and prints a tally.
+
+### Task 2: Tracer duration (done)
+- `shot_effects_config.tres`: `tracer_duration` 0.05 → **0.10 s** (about 3 frames at 30 FPS). Config only.
+- **Pool size kept at 16.** `test_presentation` samples the most tracers visible at once during sustained rifle fire (600 RPM): **at most 2 of 16**. The pool reuses the oldest tracer and all tracers share one lifetime, so a still-visible tracer is never reused and no enlargement is needed.
+
+### Task 3: Auto-reload on dry fire (done)
+- `WeaponDefinition.auto_reload_on_dry_fire` (default `true`; both weapons use the default). This sits with the other per-weapon rules data.
+- On the once-per-press `DRY_FIRE`, `WeaponController` also calls the normal reload request. Reserve 0 is therefore a no-op, and a switch cancels the reload like any other.
+- AUTOMATED (`tests/test_auto_reload.gd`, 16 checks):
+  - Flag on: `DRY_FIRE` and `RELOAD_STARTED` in the same tick; one reload per press; it completes after 60 ticks with 30 rounds moved.
+  - Flag off: dry fire only, and R still reloads.
+  - Reserve 0: no reload.
+  - Semi pistol: a dry press reloads 12.
+  - A switch cancels the auto-started reload with no ammo change.
+  - Mutation (the call removed) fails 7 checks.
+- **Test adjustments:**
+  - `test_weapon_rules`' held-empty dry-fire test now uses a manual-reload copy of the rifle.
+  - `test_presentation`'s object-count window now ends before the magazine empties (ticks 30–75). The auto-reload now starts inside the old window, and its one-time objects (pending events, the HUD's RELOADING label) showed as +5. Reload cycles do not add objects over time: the 130 s fire runs were flat across about 20 reloads.
+
+### Task 4: Visible weapon placeholder (done)
+- `WeaponDefinition.visual_offset` and `visual_rotation_degrees` are presentation only, and only `WeaponVisual` applies them. Both weapons use offset **(0.3, −0.1, −0.1)**: the box sits at x 0.55 m (outside the 0.35 m capsule) and y 1.3 m. Rotation stays at zero. `muzzle_offset` is unchanged, and `PlayerWeapons` never reads the visual fields.
+- AUTOMATED (`tests/test_weapon_visual.gd`, 9 checks):
+  - The shot start equals body transform × `muzzle_offset`.
+  - The drawn box front is more than 0.2 m from the muzzle.
+  - Moving `visual_offset` to (2, 1, −1) does not move the shot muzzle.
+  - Rifle and pistol boxes sit outside the capsule on the right.
+  - The box front is on screen, hip and aimed.
+  - Mutation (muzzle += visual_offset) fails it.
+- RUN (screenshots from the real camera): aimed, the box is clearly visible lower-right of the body. At hip it is a small dark square right of the capsule: a 0.7 m box seen almost end-on from 3.5 m back is inherently small. Visual quality: MANUAL (user).
+- **Known gap:** tracers start at the true muzzle (just inside the body's edge), not at the box tip. When aiming there is a visible gap between the box and where the tracer begins. Fixing it would mean either drawing tracers from the box tip (presentation only, while the shot itself stays at the muzzle) or moving the real muzzle. Both are planner calls, so neither was done.
+
+### Re-export
+The Windows build was re-exported after task 4. `OperationFrontline.exe --quit-after 300` exited 0 with no errors (RUN). A 60 s windowed `perf_probe --fire` run held **30.0 FPS** (min 30.0) with ≤ 63 draw calls, 316 shots, and 0 errors/warnings.
+
+### Phase 2.1 commits
+```
+87f65c5 Phase 2.1 task 1: fix flaky test_presentation (drive effect time explicitly)
+832280b Phase 2.1 task 2: tracer lifetime 0.10 s (config only)
+37b8ed1 Phase 2.1 task 3: auto-reload on dry fire (WeaponDefinition flag)
+80980e4 Phase 2.1 task 4: visible weapon placeholder (visual-only offset)
+(next)  Phase 2.1: closeout section in handoff
+```
+
+### Suite totals
+`run_all`: **13/13 files, 249 checks**:
+- configs 28, state resolver 24, movement math 19, crouch input 6
+- weapon rules 33, auto-reload 16, spread 11
+- look and camera 12, smoke 19, step-up 9
+- shots 29, presentation 34, weapon visual 9
+
+Script sizes: `test_presentation.gd` (204 lines) and `test_weapon_rules.gd` (202) are slightly over the ~200 guideline. Every gameplay script is under it.
+
+### Still MANUAL (user)
+- Tracer readability at 0.10 s.
+- Auto-reload feel.
+- How the placeholder looks at hip and aimed, including the gap between box and tracer start.
+- Everything still open from §7.
+
+Use a USB mouse; see §11.
+
+### Planner decision requested
+1. **Tracer start point:** keep tracers at the true muzzle (accurate shot path, visible gap from the box when aiming), or draw them from the box tip (presentation only; the shot still starts at the muzzle)?
