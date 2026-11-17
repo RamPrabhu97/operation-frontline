@@ -1,7 +1,7 @@
 extends SceneTree
 ## Entry point: godot --headless --path . --script res://tests/run_all.gd
 ## Prints PASS/FAIL per test, fails on any engine error or warning, and exits
-## non-zero on failure.
+## non-zero on failure. Add `-- --only=<substring>` to run only matching test files.
 
 const TESTS: Array[String] = [
 	"res://tests/test_configs.gd",
@@ -20,6 +20,7 @@ const TESTS: Array[String] = [
 	"res://tests/test_weapon_visual.gd",
 	"res://tests/test_damage.gd",
 	"res://tests/test_respawn.gd",
+	"res://tests/test_respawn_input.gd",
 	"res://tests/test_kill_feed.gd",
 ]
 
@@ -49,7 +50,15 @@ func _run_all() -> void:
 	var counter: ErrorCounter = ErrorCounter.new()
 	OS.add_logger(counter)
 	var failed: int = 0
+	var only: String = ""
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=")
+	var total: int = 0
 	for path: String in TESTS:
+		if not only.is_empty() and not path.contains(only):
+			continue
+		total += 1
 		var test: RefCounted = (load(path) as GDScript).new()
 		await test.run(self)
 		var failures: PackedStringArray = test.get("failures")
@@ -64,5 +73,5 @@ func _run_all() -> void:
 	if counter.errors > 0 or counter.warnings > 0:
 		failed += 1
 		print("FAIL  engine reported %d error(s) and %d warning(s) during the run" % [counter.errors, counter.warnings])
-	print("%s: %d of %d test files failed" % ["FAILED" if failed > 0 else "ALL PASSED", failed, TESTS.size()])
+	print("%s: %d of %d test files failed" % ["FAILED" if failed > 0 else "ALL PASSED", failed, total])
 	quit(1 if failed > 0 else 0)

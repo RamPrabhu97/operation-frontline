@@ -8,3 +8,9 @@ extends Node
 
 func fill_intent(_intent: PlayerIntent) -> void:
 	pass
+
+
+## Respawn: forget any held/latched input state the source keeps (e.g. a crouch
+## toggle). The simulation separately requires held actions to be released.
+func reset_held_state() -> void:
+	pass

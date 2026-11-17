@@ -38,6 +38,7 @@ var _locomotion: LocomotionStateMachine
 var _weapons: PlayerWeapons
 var _life: PlayerLife
 var _look: LookInput
+var _input_gate: RespawnInputGate = RespawnInputGate.new()
 
 @onready var _collision_shape: CollisionShape3D = $CollisionShape
 @onready var _visual: Node3D = $Visual
@@ -81,6 +82,7 @@ func simulate(tick_intent: PlayerIntent, delta: float) -> void:
 	if not is_alive():
 		_simulate_dead(delta)
 		return
+	tick_intent = _input_gate.filter(tick_intent)
 	_movement.step(tick_intent, delta)
 	_locomotion.update(is_on_floor(), velocity, _crouch.is_crouched,
 			tick_intent.wants_run, tick_intent.wants_aim, movement_config.idle_speed_threshold)
@@ -143,7 +145,7 @@ func get_damageable() -> Damageable:
 
 ## Respawn reset (authority). Called only through PlayerSpawner.respawn_player():
 ## new transform, full health and starting ammo, standing, still, IDLE, not
-## aiming, intent cleared, hittable again.
+## aiming, intent cleared, hittable again. Held actions must be released first.
 func reset_for_respawn(spawn_transform: Transform3D) -> void:
 	global_transform = spawn_transform
 	velocity = Vector3.ZERO
@@ -151,6 +153,9 @@ func reset_for_respawn(spawn_transform: Transform3D) -> void:
 	_movement.reset()
 	_locomotion.reset()
 	intent.clear_actions()
+	_input_gate.arm()
+	if _intent_source != null:
+		_intent_source.reset_held_state()
 	intent.look_yaw = rotation.y
 	intent.look_pitch = 0.0
 	if _look != null:

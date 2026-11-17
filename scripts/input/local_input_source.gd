@@ -79,3 +79,9 @@ func fill_intent(intent: PlayerIntent) -> void:
 	if camera_rig != null:
 		intent.aim_origin = camera_rig.get_aim_origin()
 		intent.aim_direction = camera_rig.get_aim_direction()
+
+
+## Respawn: crouch toggle off, and fire stays blocked until the button is released.
+func reset_held_state() -> void:
+	_crouch_toggled = false
+	_fire_blocked = true
