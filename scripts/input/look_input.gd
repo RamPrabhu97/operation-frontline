@@ -38,3 +38,9 @@ func add_look_delta(delta_pixels: Vector2) -> void:
 			camera_config.pitch_min_degrees, camera_config.pitch_max_degrees)
 	yaw = result.x
 	pitch = result.y
+
+
+## Respawn/spawn: look along the given yaw with a level pitch.
+func face(new_yaw: float) -> void:
+	yaw = new_yaw
+	pitch = 0.0

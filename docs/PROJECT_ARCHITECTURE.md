@@ -16,7 +16,7 @@ res://
   scripts/input/               InputActions, IntentSource, LocalInputSource, LookInput, MouseCaptureController
   scripts/player/              Player, PlayerIntent, LocomotionState, MovementMath,
                                PlayerMovementConfig, CameraConfig, CameraRig, WeaponVisual
-  scripts/player/components/   PlayerMovement, PlayerCrouch, LocomotionStateMachine, PlayerWeapons, PlayerLife
+  scripts/player/components/   PlayerSimulation (tick order), PlayerMovement, PlayerCrouch, LocomotionStateMachine, PlayerWeapons, PlayerLife, RespawnInputGate
   scripts/weapons/             WeaponDefinition, WeaponInventory, WeaponController, WeaponEvent, SpreadMath,
                                ShotRequest, ShotValidator, ShotResolver, ShotResult
   scripts/effects/             ShotEffects (tracer/impact pools), ShotEffectsConfig
@@ -124,7 +124,7 @@ The required list (Idle, Walking, Running, Crouching, Jumping, Falling, Aiming) 
 ## 7. Multiplayer readiness and the server-authority plan
 Phase 1 implements no networking. The design leaves these seams:
 - **Intents, not inputs**: the server will receive `PlayerIntent`s (serialised as a compact struct) and run the same `Player.simulate()`. The client keeps predicting locally with the same code.
-- **Deterministic tick order** in `Player.simulate()`: crouch → speed → acceleration → gravity → jump → move → facing → state.
+- **Deterministic tick order** in `Player.simulate()`, which delegates to `PlayerSimulation.step()` (Phase 3.1): respawn input gate → crouch → speed → acceleration → gravity → jump → move → facing → state → weapons. While dead: gravity only, no weapons.
 - **Validation hooks**: clamping and rules already live in the simulation (move length, run-vs-crouch, jump rules). Speed and position sanity checks can be added server-side in `PlayerMovement`.
 - **Identity**: `peer_id`/`is_local` decide whether local control exists. Remote players are simulated or interpolated from server state without input or camera nodes.
 - **Spawning**: `PlayerSpawner.spawn_player()` will become server-driven (for example a `MultiplayerSpawner` on the spawn parent) without changing callers.

@@ -51,3 +51,17 @@ func _show_slot(slot: int) -> void:
 ## World position of the box's front end (tests compare it with the shot muzzle).
 func get_front_position() -> Vector3:
 	return global_transform * Vector3(0.0, 0.0, -(mesh as BoxMesh).size.z * 0.5)
+
+
+## Where tracers are drawn from: the box's front end, or the shot's own start
+## while the weapon is hidden (switching) or has no mesh.
+func tracer_start(result: ShotResult) -> Vector3:
+	if not visible or mesh == null:
+		return result.start_position
+	return get_front_position()
+
+
+## Hooks the owner's weapon events (hide/show on switch) and respawn (refresh).
+func follow(weapon_events: Signal, respawned: Signal) -> void:
+	weapon_events.connect(on_weapon_event)
+	respawned.connect(refresh)

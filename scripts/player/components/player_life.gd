@@ -22,6 +22,16 @@ func _init(body: CollisionObject3D, health: Damageable, peer_id: int, height_pro
 	damageable.eliminated.connect(_on_eliminated)
 
 
+## Builds the component, or returns null (with an error) when there is no health
+## config: the player then cannot take damage.
+static func create(body: CollisionObject3D, health: Damageable, peer_id: int, height_provider: Callable,
+		config: HealthConfig) -> PlayerLife:
+	if config == null:
+		push_error("Player: health_config is not assigned; player cannot take damage.")
+		return null
+	return PlayerLife.new(body, health, peer_id, height_provider, config)
+
+
 func is_alive() -> bool:
 	return damageable.is_alive()
 

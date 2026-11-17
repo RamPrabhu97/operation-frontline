@@ -53,3 +53,10 @@ func clear_actions() -> void:
 	wants_fire = false
 	wants_reload = false
 	requested_weapon_slot = -1
+
+
+## Respawn/spawn: no actions, looking along the given yaw with a level pitch.
+func reset_to_look(yaw: float) -> void:
+	clear_actions()
+	look_yaw = yaw
+	look_pitch = 0.0

@@ -1,10 +1,8 @@
 class_name Player
 extends CharacterBody3D
-## Player root. Orchestrates one simulation tick in a fixed order:
-##   intent source -> movement (incl. crouch, jump, facing) -> locomotion state
-##   -> weapons (fire/reload/switch rules, shot resolution).
-## While dead (Damageable at 0) the tick ignores the intent: no movement input,
-## no weapons; gravity only. It owns gameplay state; camera/UI only read it.
+## Player root: node wiring plus the public API. The tick itself (gate ->
+## movement -> locomotion -> weapons, dead tick) lives in PlayerSimulation; life
+## and hittability in PlayerLife. It owns gameplay state; camera/UI only read it.
 ## Input and camera nodes live under LocalControl and exist only on the locally
 ## controlled instance.
 
@@ -32,37 +30,26 @@ signal respawned
 var intent: PlayerIntent = PlayerIntent.new()
 
 var _intent_source: IntentSource
-var _crouch: PlayerCrouch
-var _movement: PlayerMovement
-var _locomotion: LocomotionStateMachine
-var _weapons: PlayerWeapons
+var _sim: PlayerSimulation
 var _life: PlayerLife
 var _look: LookInput
-var _input_gate: RespawnInputGate = RespawnInputGate.new()
 
-@onready var _collision_shape: CollisionShape3D = $CollisionShape
 @onready var _visual: Node3D = $Visual
+@onready var _weapon_visual: WeaponVisual = _visual.get_node_or_null("WeaponVisual") as WeaponVisual
 @onready var _local_control: Node = $LocalControl
 
 
 func _ready() -> void:
-	if movement_config == null:
-		push_error("Player: movement_config is not assigned; player disabled.")
+	_sim = PlayerSimulation.create(self, $CollisionShape as CollisionShape3D, _visual, movement_config)
+	if _sim == null:
 		set_physics_process(false)
 		return
-	for problem: String in movement_config.get_validation_errors():
-		push_warning("Player: movement config: " + problem)
-
-	_crouch = PlayerCrouch.new(self, _collision_shape, _visual, movement_config)
-	_movement = PlayerMovement.new(self, movement_config, _crouch)
-	_locomotion = LocomotionStateMachine.new()
-	_movement.jumped.connect(jumped.emit)
-	_locomotion.state_changed.connect(locomotion_state_changed.emit)
-	_locomotion.landed.connect(landed.emit)
-	_locomotion.aiming_changed.connect(aiming_changed.emit)
+	_sim.movement.jumped.connect(jumped.emit)
+	_sim.locomotion.state_changed.connect(locomotion_state_changed.emit)
+	_sim.locomotion.landed.connect(landed.emit)
+	_sim.locomotion.aiming_changed.connect(aiming_changed.emit)
 	_setup_weapons()
-	_setup_health()
-
+	_life = PlayerLife.create(self, $Damageable as Damageable, peer_id, _sim.crouch.current_height, health_config)
 	if is_local:
 		_setup_local_control()
 	else:
@@ -79,15 +66,7 @@ func _physics_process(delta: float) -> void:
 ## One authoritative simulation tick. Later the server calls this with intents
 ## received over the network; the local client calls it for its own player.
 func simulate(tick_intent: PlayerIntent, delta: float) -> void:
-	if not is_alive():
-		_simulate_dead(delta)
-		return
-	tick_intent = _input_gate.filter(tick_intent)
-	_movement.step(tick_intent, delta)
-	_locomotion.update(is_on_floor(), velocity, _crouch.is_crouched,
-			tick_intent.wants_run, tick_intent.wants_aim, movement_config.idle_speed_threshold)
-	if _weapons != null:
-		_weapons.step(tick_intent, delta, _crouch.current_height())
+	_sim.step(tick_intent, delta, is_alive())
 
 
 ## Replaces where intents come from (scripted tests now, network later).
@@ -96,41 +75,40 @@ func set_intent_source(source: IntentSource) -> void:
 
 
 func get_locomotion_state() -> LocomotionState.State:
-	return _locomotion.state
+	return _sim.locomotion.state
 
 
 func is_aiming() -> bool:
-	return _locomotion.is_aiming
+	return _sim.locomotion.is_aiming
 
 
 func is_crouched() -> bool:
-	return _crouch.is_crouched
+	return _sim.crouch.is_crouched
 
 
 func get_collision_height() -> float:
-	return _crouch.current_height()
+	return _sim.crouch.current_height()
+
+
+func get_horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
 
 
 ## Read-only for presentation (HUD); null when the player has no weapons.
 func get_weapon_inventory() -> WeaponInventory:
-	return _weapons.inventory if _weapons != null else null
+	return _sim.weapons.inventory if _sim.weapons != null else null
 
 
 ## Where tracers are drawn from: the placeholder weapon's tip, or the shot's own
 ## start when there is no visible weapon. Presentation only; never a ray origin.
 func get_tracer_start(result: ShotResult) -> Vector3:
-	var weapon_visual: WeaponVisual = _visual.get_node_or_null("WeaponVisual") as WeaponVisual
-	if weapon_visual == null or not weapon_visual.visible or weapon_visual.mesh == null:
-		return result.start_position
-	return weapon_visual.get_front_position()
+	return _weapon_visual.tracer_start(result) if _weapon_visual != null else result.start_position
 
 
 ## Authoritative resolution of a (possibly remote) shot request. Physics step only.
 ## A dead shooter's requests are rejected.
 func resolve_shot(request: ShotRequest) -> ShotResult:
-	if not is_alive():
-		return ShotResult.rejected(request, ShotValidator.SHOOTER_DEAD)
-	return _weapons.resolve(request, _crouch.current_height())
+	return _sim.resolve_shot(request, is_alive())
 
 
 ## True when the player has no health set up (cannot die) or is alive.
@@ -147,66 +125,34 @@ func get_damageable() -> Damageable:
 ## new transform, full health and starting ammo, standing, still, IDLE, not
 ## aiming, intent cleared, hittable again. Held actions must be released first.
 func reset_for_respawn(spawn_transform: Transform3D) -> void:
-	global_transform = spawn_transform
-	velocity = Vector3.ZERO
-	_crouch.force_stand()
-	_movement.reset()
-	_locomotion.reset()
-	intent.clear_actions()
-	_input_gate.arm()
+	_sim.reset(spawn_transform)
+	intent.reset_to_look(rotation.y)
+	if _look != null:
+		_look.face(rotation.y)
 	if _intent_source != null:
 		_intent_source.reset_held_state()
-	intent.look_yaw = rotation.y
-	intent.look_pitch = 0.0
-	if _look != null:
-		_look.yaw = rotation.y
-		_look.pitch = 0.0
-	if _weapons != null:
-		_weapons.inventory.reset()
 	if _life != null:
 		_life.restore()
 	reset_physics_interpolation()
 	respawned.emit()
 
 
-func get_horizontal_speed() -> float:
-	return Vector2(velocity.x, velocity.z).length()
-
-
-## Dead tick: the intent is ignored (gravity only), locomotion resolves from
-## physics (IDLE once grounded), weapons are not stepped.
-func _simulate_dead(delta: float) -> void:
-	_movement.step_dead(delta)
-	_locomotion.update(is_on_floor(), velocity, _crouch.is_crouched, false, false,
-			movement_config.idle_speed_threshold)
-
-
-func _setup_health() -> void:
-	if health_config == null:
-		push_error("Player: health_config is not assigned; player cannot take damage.")
-		return
-	_life = PlayerLife.new(self, $Damageable as Damageable, peer_id, _crouch.current_height, health_config)
-
-
 func _setup_local_control() -> void:
 	_look = _local_control.get_node("LookInput") as LookInput
-	var rig: CameraRig = _local_control.get_node("CameraRig") as CameraRig
 	_intent_source = _local_control.get_node("LocalInputSource") as IntentSource
 	# Start looking the way the spawn point faces.
 	_look.yaw = rotation.y
 	intent.look_yaw = rotation.y
-	rig.follow(self, _look)
+	(_local_control.get_node("CameraRig") as CameraRig).follow(self, _look)
 
 
 func _setup_weapons() -> void:
-	_weapons = PlayerWeapons.create(self, peer_id, [primary_weapon, secondary_weapon],
+	_sim.weapons = PlayerWeapons.create(self, peer_id, [primary_weapon, secondary_weapon],
 			movement_config, camera_config)
-	if _weapons == null:
+	if _sim.weapons == null:
 		return
-	_weapons.weapon_event.connect(weapon_event.emit)
-	_weapons.shot_resolved.connect(shot_resolved.emit)
-	var weapon_visual: WeaponVisual = _visual.get_node_or_null("WeaponVisual") as WeaponVisual
-	if weapon_visual != null:
-		weapon_visual.setup(_weapons.inventory)
-		weapon_event.connect(weapon_visual.on_weapon_event)
-		respawned.connect(weapon_visual.refresh)
+	_sim.weapons.weapon_event.connect(weapon_event.emit)
+	_sim.weapons.shot_resolved.connect(shot_resolved.emit)
+	if _weapon_visual != null:
+		_weapon_visual.setup(_sim.weapons.inventory)
+		_weapon_visual.follow(weapon_event, respawned)
