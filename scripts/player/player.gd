@@ -28,6 +28,9 @@ signal respawned
 
 ## The intent consumed this tick. Read-only for other systems.
 var intent: PlayerIntent = PlayerIntent.new()
+## False on network-driven instances: the tick still fills the intent (if a
+## source is set) but does not simulate (remote proxies, Phase 4B local player).
+var simulation_enabled: bool = true
 
 var _intent_source: IntentSource
 var _sim: PlayerSimulation
@@ -60,7 +63,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _intent_source != null:
 		_intent_source.fill_intent(intent)
-	simulate(intent, delta)
+	if simulation_enabled:
+		simulate(intent, delta)
 
 
 ## One authoritative simulation tick. Later the server calls this with intents
@@ -72,6 +76,23 @@ func simulate(tick_intent: PlayerIntent, delta: float) -> void:
 ## Replaces where intents come from (scripted tests now, network later).
 func set_intent_source(source: IntentSource) -> void:
 	_intent_source = source
+
+
+func get_intent_source() -> IntentSource:
+	return _intent_source
+
+
+## Network sessions disable weapons until Phase 6.
+func set_combat_enabled(enabled: bool) -> void:
+	_sim.combat_enabled = enabled
+
+
+## Shows a state received from the server (no simulation, no physics).
+func show_network_state(position: Vector3, yaw: float, crouched: bool, aiming: bool,
+		locomotion: LocomotionState.State) -> void:
+	global_position = position
+	rotation = Vector3(0.0, yaw, 0.0)
+	_sim.show_state(crouched, aiming, locomotion)
 
 
 func get_locomotion_state() -> LocomotionState.State:

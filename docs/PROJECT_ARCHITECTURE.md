@@ -283,6 +283,10 @@ Written before the Phase 4 code, as the plan requires. Code lives in `scripts/ne
 | `NetClock` | pure | RTT and server-tick offset from Ping/Pong (smoothed), and the snapshot arrival timeline used for interpolation. |
 | `NetStats` | data | RTT, snapshots/s, bytes in/out per second, corrections, dropped/invalid/rate-limited counts. Read by the debug overlay, the bot reports and the load test. |
 | `NetSession` | Node | Owns the ENet peer and its own `SceneMultiplayer` (assigned to its subtree, so tests can run a server and clients in one process). Host, join, close; the handshake; the peer table; rate limits; the client watchdog; signals `connected`, `disconnected(reason)`, `rejected(reason)`, `player_joined`, `player_left`, plus routed `intent_received` and `snapshot_received`. No gameplay. |
+| `NetServerEndpoint` / `NetClientEndpoint` | RefCounted | The server and client halves of `NetSession` (kept apart for size): server receive with limits, the Hello handshake, kicks, handshake timeouts and join/leave announcements; client Hello, Welcome, routing and the watchdog. Session teardown is deferred, because closing inside a `SceneMultiplayer` signal frees the API mid-poll and crashes Godot (found in 4B). |
+| `NetPeerTable` | pure | Pending handshakes, slots and names, and per-peer packet-rate and invalid-packet strikes. |
+| `NetLaunchOptions` | pure | The mode and test options from the menu or command line (`--server`, `--host`, `--connect`, `--port`, `--name`, `--bot`, `--script`, `--seconds`, `--report`, `--screenshot`, `--sim-*`). |
+| `NetworkGame` | Node (under GameManager) | Session bootstrap: creates `NetSession` and the server or client side, shows the HUD note, returns to the menu with the reason when a session ends, and handles timed test runs and reports. |
 | `NetworkConditionSimulator` | RefCounted | Debug only: delays (latency plus jitter) and drops outgoing unreliable packets, released on simulation ticks. It exists only when a `--sim-*` option is given, so it costs nothing when off. Reliable packets are delayed but never dropped (ENet would resend them). |
 | `ServerSimulation` | Node (server/host) | Join/leave through `PlayerSpawner`, one `NetInputBuffer` and one `NetworkIntentSource` per remote player, the tick counter, and snapshot building after all players have simulated (`process_physics_priority` +10). |
 | `NetworkIntentSource` | IntentSource | On the server, fills a remote player's intent from its buffer (one per tick). |
@@ -340,7 +344,7 @@ New fields go at the end under a new layout version. A 20-player snapshot is 655
 
 ### 13.5 Spawning and roles in the scene
 - **Offline** (the "Play Offline" button, and every Phase 1–3 test). `main.tscn` runs exactly as before: GameManager spawns peer 1 locally at `PlayerSpawn`, with no `NetSession`.
-- **Network session.** GameManager gets a role and creates the `NetSession` plus either `ServerSimulation` (SERVER, HOST) or `NetClient` (CLIENT).
+- **Network session.** The main menu sets `GameManager.launch`; GameManager then adds a `NetworkGame`, which creates the `NetSession` plus either `ServerSimulation` (SERVER, HOST) or `NetClient` (CLIENT). Remote players get a floating name tag (`Label3D`).
   - **Joins.** The server assigns the lowest free spawn slot (0–19). The spawn is marker `slot % 10` of the 10 `NetSpawns` markers, offset by 1.5 m for slots 10–19, so it is deterministic from the slot.
   - **Spawning.** All players are created through `PlayerSpawner.spawn_player()`. On the server every player is simulated, and remote ones get a `NetworkIntentSource`. On a client, the player whose peer id matches its own is local (input, camera, prediction); the others are proxies with no simulation, input or camera, freed on `PlayerLeft`.
 - **Combat** is disabled in network sessions until Phase 6:

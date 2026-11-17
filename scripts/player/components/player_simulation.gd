@@ -11,6 +11,8 @@ var movement: PlayerMovement
 var locomotion: LocomotionStateMachine
 ## Null when the player has no weapons.
 var weapons: PlayerWeapons
+## Network sessions turn this off until Phase 6 (weapons are not stepped).
+var combat_enabled: bool = true
 
 var _body: CharacterBody3D
 var _config: PlayerMovementConfig
@@ -48,7 +50,7 @@ func step(intent: PlayerIntent, delta: float, alive: bool) -> void:
 	movement.step(tick_intent, delta)
 	locomotion.update(movement.is_on_floor(), _body.velocity, crouch.is_crouched,
 			tick_intent.wants_run, tick_intent.wants_aim, _config.idle_speed_threshold)
-	if weapons != null:
+	if weapons != null and combat_enabled:
 		weapons.step(tick_intent, delta, crouch.current_height())
 
 
@@ -99,3 +101,11 @@ func _place(state: PlayerSimState) -> void:
 	_body.global_position = state.position
 	_body.rotation = Vector3(0.0, state.yaw, 0.0)
 	_body.velocity = state.velocity
+
+
+## Presentation of a state received from the network (remote players, and the
+## local player before prediction): stance and flags only, no physics, no signals.
+func show_state(crouched: bool, aiming: bool, locomotion_state: LocomotionState.State) -> void:
+	crouch.set_crouched(crouched)
+	locomotion.state = locomotion_state
+	locomotion.is_aiming = aiming
