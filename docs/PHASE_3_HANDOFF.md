@@ -1,6 +1,6 @@
 # Phase 3 Handoff — Health, Damage and Elimination
 
-Date: 2026-11-17 (Phase 3.1 closeout the same day) · Status: **implemented; automated and run checks green; feel items await the user's playtest**
+Date: 2026-11-17 (Phase 3.1 closeout the same day) · Status: **complete; automated and run checks green; user playtest passed (2026-11-17, exported build, USB mouse, no issues); awaiting planner approval**
 
 Includes the Phase 3 addendum (development standards, basic kill feed, new handoff format) and the Phase 2.2 housekeeping commit (tracers from the weapon tip).
 
@@ -30,13 +30,10 @@ Includes the Phase 3 addendum (development standards, basic kill feed, new hando
 - **No object growth:** checked over 20 eliminate-respawn cycles and 30 feed events (AUTOMATED), and over a 130 s combat run (RUN).
 - **Everything from Phases 1–2:** the full regression suite passes, and the user's Phase 2.1 playtest passed (mouse, no issues).
 
+- **User playtest (MANUAL (user), 2026-11-17, exported build, USB mouse): all fine.** It covered the manual route (§11): how damage, time-to-kill and headshots feel; hit marker, damage flash and kill-feed readability at 30 FPS; dying in the damage volume and respawning; dummies going down and coming back; the held-input check after respawn; Environment eliminated You; and every Playable scenario below.
+
 **Implemented but not manually tested** (automated and run checks pass; a human still needs to check them)
-- How damage and time-to-kill feel (4 rifle body shots), and headshots in play.
-- Hit marker, damage flash and kill feed readability at 30 FPS.
-- Dying in the damage volume and respawning, by hand.
-- How the dummy going down and coming back looks.
-- FPS with the editor open.
-- The Phase 3 playable scenarios below, played by hand.
+- FPS with the editor open (the playtest used the exported build).
 
 **Not implemented**
 - Nothing in Phase 3 scope is missing.
@@ -183,7 +180,7 @@ Notes:
 - The first uncapped run had a **525 ms** worst frame. In that run I sampled RAM by starting a PowerShell process every 10 s on a CPU already at 100%; the sampler itself got only one sample (238 MB). Re-running without the sampler gave 108 ms. The 525 ms is attributed to the sampler, not the game, and the 108 ms figure is the one reported. Capped (the real setting) worst frame was 45 ms with the sampler running.
 - Combat costs about 0.9 ms per frame more than Phase 2's fire-only load: the damage pipeline, dummy respawns, HUD updates and feed. The physics max of ~24 ms in both uncapped runs is a single step and did not show up as a dropped frame in the capped run (all 3750 frames averaged 33.33 ms).
 
-FPS with the editor open: MANUAL (user).
+FPS with the editor open: NOT TESTED (the user's playtest used the exported build, about 30 FPS reported as fine).
 
 ## 11. How to launch and manual test route
 From Git Bash in the project root (`G=/c/Tools/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe`):
@@ -267,7 +264,7 @@ Planner-authorised closeout of three items: one commit per task, with `run_all` 
 | Environment kill line | AUTOMATED | `Environment eliminated You` from a real volume elimination |
 | `player.gd` size | AUTOMATED (suite unchanged) + RUN | 158 lines; windowed combat run clean |
 | Windows build | RUN | Re-exported; `build/OperationFrontline.exe --quit-after 300` exits 0, with only the known ANGLE notice |
-| Held inputs and the new feed line, by hand | MANUAL (user) | Not yet: manual route steps 6 and 8 |
+| Held inputs and the new feed line, by hand | MANUAL (user) | Passed: the user's playtest of the exported build (2026-11-17), all fine |
 
 ### Commits
 ```
