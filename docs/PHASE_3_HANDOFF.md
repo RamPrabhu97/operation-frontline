@@ -24,7 +24,7 @@ Includes the Phase 3 addendum (development standards, basic kill feed, new hando
 - **Training dummies (fixtures):** they take damage, flash, go down, respawn after 3 s and can be damaged again. AUTOMATED and RUN.
 - **Damage volume (fixture):** 20 damage every 0.5 s as "Environment"; it eliminates the player exactly once. AUTOMATED and RUN.
 - **Combat HUD:** health number and bar, damage flash, hit marker (hit, head and elimination colours), ELIMINATED with a respawn countdown, TARGET DOWN. AUTOMATED (`test_respawn`) and RUN (screenshots).
-- **Basic kill feed:** `You [rifle] Dummy 2`, a headshot marker, `Environment [hazard] You`; at most 5 lines, 5 s each. AUTOMATED (`test_kill_feed`) and RUN (screenshot).
+- **Basic kill feed:** `You [rifle] Dummy 2`, a headshot marker, `Environment eliminated You` (format changed in Phase 3.1); at most 5 lines, 5 s each. AUTOMATED (`test_kill_feed`) and RUN (screenshot).
 - **Tracers from the weapon tip** (Phase 2.2): AUTOMATED (`test_weapon_visual`) and RUN (screenshot).
 - **No object growth:** checked over 20 eliminate-respawn cycles and 30 feed events (AUTOMATED), and over a 130 s combat run (RUN).
 - **Everything from Phases 1–2:** the full regression suite passes, and the user's Phase 2.1 playtest passed (mouse, no issues).
@@ -60,7 +60,7 @@ Includes the Phase 3 addendum (development standards, basic kill feed, new hando
 | Elimination | Same dummies | 4 rifle body shots (or 3 pistol, or 2 rifle headshots) | Yellow X, "TARGET DOWN", the dummy disappears, a feed line `You [rifle] Dummy 2` |
 | Respawn (dummy) | Same | Wait 3 s | The dummy reappears at full health and can be hit again |
 | Damage to the player | Red square on the ground south-west of spawn (about 6 m west, 12 m south) | Stand on it | Red flash every 0.5 s, health `80 / 100` … `0 / 100`, the bar shrinks |
-| Elimination (player) | Same | Stay on it (~2.5 s) | "ELIMINATED / Respawn in 3 … 1"; you can't move, shoot, reload or switch; the camera stays; feed line `Environment [hazard] You` |
+| Elimination (player) | Same | Stay on it (~2.5 s) | "ELIMINATED / Respawn in 3 … 1"; you can't move, shoot, reload or switch; the camera stays; feed line `Environment eliminated You` |
 | Respawn (player) | — | Wait | Back at the spawn point, `100 / 100`, `Rifle 30 / 90`, standing, able to act |
 | Kill feed | Top-right | Eliminate several dummies quickly | Up to 5 lines, newest at the bottom, each gone after 5 s; a headshot kill shows `(HS)` |
 

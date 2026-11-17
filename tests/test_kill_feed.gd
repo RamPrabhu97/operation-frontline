@@ -41,7 +41,7 @@ func _test_real_eliminations() -> void:
 	var volume: Node3D = main.level.get_node("DamageVolume")
 	await place(volume.global_position + Vector3(0, 0.02, 0), 0.0)
 	await ticks(80)
-	check(_last_line() == "Environment [hazard] You", "damage-volume elimination line (got '%s')" % _last_line())
+	check(_last_line() == "Environment eliminated You", "damage-volume elimination line: no weapon brackets (got '%s')" % _last_line())
 	check(_visible_label_texts() == _feed.get_lines(), "visible labels show exactly the feed lines, oldest first")
 
 

@@ -2,13 +2,16 @@ class_name KillFeed
 extends VBoxContainer
 ## Basic kill feed (top-right): one line per elimination, newest at the bottom,
 ## at most kill_feed_max_entries lines, each removed after kill_feed_lifetime.
-## Format "<attacker> [<weapon>] <victim>", with " (HS)" for a headshot; the
+## Format "<attacker> [<weapon>] <victim>", with " (HS)" for a headshot; kills
+## without a weapon (environment) read "<attacker> eliminated <victim>". The
 ## local player shows as "You". Driven only by DamageSystem.entity_eliminated.
 ## The labels are created once; entries only change text/visibility. Lifetimes
 ## advance through advance(delta) (from _process; tests call it directly).
 
 const LOCAL_NAME: String = "You"
 const HEADSHOT_MARK: String = " (HS)"
+## Kills without a weapon (environment): "Environment eliminated You".
+const NO_WEAPON_FORMAT: String = "%s eliminated %s"
 
 var _config: CombatHudConfig
 var _local_id: int = 0
@@ -44,8 +47,9 @@ func bind(local_id: int, damage_system: DamageSystem, config: CombatHudConfig) -
 func format_line(event: DamageEvent) -> String:
 	var attacker: String = LOCAL_NAME if event.attacker_id == _local_id else event.attacker_name
 	var victim: String = LOCAL_NAME if event.victim_id == _local_id else event.victim_name
-	var weapon: String = String(event.weapon_id) if event.weapon_id != &"" else "hazard"
-	var line: String = "%s [%s] %s" % [attacker, weapon, victim]
+	if event.weapon_id == &"":
+		return NO_WEAPON_FORMAT % [attacker, victim]
+	var line: String = "%s [%s] %s" % [attacker, String(event.weapon_id), victim]
 	return line + HEADSHOT_MARK if event.zone == HitZone.Zone.HEAD else line
 
 
