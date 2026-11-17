@@ -5,7 +5,7 @@ Original third-person tactical military shooter. Two teams (3–10 players each,
 defend their own HQ while infiltrating and destroying the enemy's. Win by destroying
 the enemy HQ (primary) or on match score. Real human multiplayer, server-authoritative.
 Built in phases; a planner reviews each handoff. **Never start the next phase without approval.**
-Current phase: **3 (health, damage, elimination) complete, awaiting planner approval**. Read
+Current phase: **3 + 3.1 closeout (health, damage, elimination) complete, awaiting planner approval**. Read
 docs/DEVELOPMENT_STANDARDS.md, then docs/PHASE_3_HANDOFF.md (earlier: PHASE_2 and PHASE_1 handoffs).
 
 ## Development standards (summary; full text in docs/DEVELOPMENT_STANDARDS.md)
@@ -48,7 +48,7 @@ with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw
 ## Folder map
 - `scenes/` main, player, environment (test level), ui (HUD, debug overlay)
 - `scripts/core` DebugLog · `scripts/input` actions, intent sources, look, mouse capture
-- `scripts/player` Player, intent, configs, math, camera rig, weapon visual · `scripts/player/components` movement, crouch, state machine, weapons
+- `scripts/player` Player, intent, configs, math, camera rig, weapon visual · `scripts/player/components` simulation (tick order), movement, crouch, state machine, weapons, life, respawn input gate
 - `scripts/weapons` weapon definition/inventory/controller, spread, shot request/validator/resolver/result · `scripts/effects` tracer/impact pools
 - `scripts/combat` HealthConfig, HitZone(Math), HealthState, DamageEvent, Damageable, DamageSystem, RespawnController
 - `scripts/game` GameManager, PlayerSpawner · `scripts/ui` debug overlay, HUD root, ammo/health HUD, damage flash, hit marker, combat message, kill feed
@@ -60,7 +60,7 @@ with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw
 ```
 G=/c/Tools/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe
 $G --headless --path . --import                              # first run / after adding class_name scripts
-$G --headless --path . --script res://tests/run_all.gd       # all tests; exit code 0 = pass
+$G --headless --path . --script res://tests/run_all.gd       # all tests; exit code 0 = pass (add -- --only=<substring>)
 tests/repeat_suite.sh 30 [parallel]                          # suite N times, logs in tests/logs/
 $G --path .                                                  # play
 $G --path . -e                                               # editor

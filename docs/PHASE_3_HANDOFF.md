@@ -1,6 +1,6 @@
 # Phase 3 Handoff — Health, Damage and Elimination
 
-Date: 2026-11-17 · Status: **implemented; automated and run checks green; feel items await the user's playtest**
+Date: 2026-11-17 (Phase 3.1 closeout the same day) · Status: **implemented; automated and run checks green; feel items await the user's playtest**
 
 Includes the Phase 3 addendum (development standards, basic kill feed, new handoff format) and the Phase 2.2 housekeeping commit (tracers from the weapon tip).
 
@@ -24,6 +24,7 @@ Includes the Phase 3 addendum (development standards, basic kill feed, new hando
 - **Training dummies (fixtures):** they take damage, flash, go down, respawn after 3 s and can be damaged again. AUTOMATED and RUN.
 - **Damage volume (fixture):** 20 damage every 0.5 s as "Environment"; it eliminates the player exactly once. AUTOMATED and RUN.
 - **Combat HUD:** health number and bar, damage flash, hit marker (hit, head and elimination colours), ELIMINATED with a respawn countdown, TARGET DOWN. AUTOMATED (`test_respawn`) and RUN (screenshots).
+- **Held inputs across death and respawn (Phase 3.1):** after respawn, fire, jump, reload, weapon switch and crouch do nothing until released and pressed again; the local crouch toggle is reset; movement and run keep applying. AUTOMATED (`test_respawn_input`, 41 checks, written first and failing on the old code).
 - **Basic kill feed:** `You [rifle] Dummy 2`, a headshot marker, `Environment eliminated You` (format changed in Phase 3.1); at most 5 lines, 5 s each. AUTOMATED (`test_kill_feed`) and RUN (screenshot).
 - **Tracers from the weapon tip** (Phase 2.2): AUTOMATED (`test_weapon_visual`) and RUN (screenshot).
 - **No object growth:** checked over 20 eliminate-respawn cycles and 30 feed events (AUTOMATED), and over a 130 s combat run (RUN).
@@ -62,6 +63,7 @@ Includes the Phase 3 addendum (development standards, basic kill feed, new hando
 | Damage to the player | Red square on the ground south-west of spawn (about 6 m west, 12 m south) | Stand on it | Red flash every 0.5 s, health `80 / 100` … `0 / 100`, the bar shrinks |
 | Elimination (player) | Same | Stay on it (~2.5 s) | "ELIMINATED / Respawn in 3 … 1"; you can't move, shoot, reload or switch; the camera stays; feed line `Environment eliminated You` |
 | Respawn (player) | — | Wait | Back at the spawn point, `100 / 100`, `Rifle 30 / 90`, standing, able to act |
+| Held inputs after respawn | Red square | Hold LMB (and Ctrl) while you die and through the respawn | No shot and no crouch after respawn until you release and press again; WASD held keeps walking |
 | Kill feed | Top-right | Eliminate several dummies quickly | Up to 5 lines, newest at the bottom, each gone after 5 s; a headshot kill shows `(HS)` |
 
 ---
@@ -149,10 +151,10 @@ Order note: the kill feed is committed after 3C, not before, because its require
 ## 9. Known issues and limitations
 - **A regression was found and fixed (addendum D).** It came from Phase 2.1's auto-reload. With the trigger held, the rifle auto-reloaded after the first empty magazine, but after the second it stayed empty until the trigger was released and pressed again. The once-per-press dry-fire flag survived the reload. A shot now ends the "empty spell". A new test reproduces it and fails on the old code (1 reload instead of 2). I found it through the combat probe, not by hand.
 - **A respawned player appears in place with no protection.** There is no spawn protection or invulnerability window; that is out of scope.
-- **The kill-feed weapon tag for hazards is `[hazard]`.** The addendum's format names a weapon, and the volume has none, so this was my choice.
-- **Holding fire through death and respawn:** going by the code (not tested), the AUTO rifle fires on the first live tick, because the inventory reset clears the held-trigger tracking and the next tick counts as a fresh press. A reload pressed while dead does not carry over (tested). Switch and jump are the same kind of one-tick input but were not tested separately.
+- ~~The kill-feed weapon tag for hazards is `[hazard]`.~~ Resolved in Phase 3.1: environment kills read `Environment eliminated You`.
+- ~~**Holding fire through death and respawn**~~ (resolved and tested in Phase 3.1, task 1). Original note: going by the code (not tested), the AUTO rifle fires on the first live tick, because the inventory reset clears the held-trigger tracking and the next tick counts as a fresh press. A reload pressed while dead does not carry over (tested). Switch and jump are the same kind of one-tick input but were not tested separately.
 - **The dummy hit flash uses `_process` time.** It is presentation only and untested by design; tested timing goes through `advance()`.
-- **Script sizes:** `player.gd` is 207 lines and, among tests, `test_shots` 217, `test_presentation` 204, `test_weapon_rules` 202 and `perf_probe` 200, all slightly over the ~200 guideline. All new combat and UI scripts are under 110 lines.
+- **Script sizes:** `player.gd` was 207 lines (158 after Phase 3.1 task 3). Among tests, `test_shots` 217, `test_presentation` 204, `test_weapon_rules` 202 and `perf_probe` 200, all slightly over the ~200 guideline. All new combat and UI scripts are under 110 lines.
 - **Startup:** the one-time ANGLE notice and the cold shader-cache stall are unchanged from Phase 1.1.
 
 ## 10. Performance observations
@@ -202,7 +204,8 @@ From Git Bash in the project root (`G=/c/Tools/Godot/4.7.2/Godot_v4.7.2-stable_w
 5. Switch to the pistol: 3 body shots eliminate a dummy. Reload, and switch back.
 6. Walk onto the red square: watch the health and flash, then ELIMINATED and the countdown. Try to move, shoot, reload and switch while dead: nothing should happen.
 7. After respawn, check the spawn point, `100 / 100`, `Rifle 30 / 90`, standing.
-8. Watch F3 FPS throughout (about 30). Also check FPS once with the editor open.
+8. Hold LMB and Ctrl while standing on the red square until you respawn: after respawn nothing fires and you stay standing until you release and press again.
+9. Watch F3 FPS throughout (about 30). Also check FPS once with the editor open.
 
 ## 12. Readiness for Phase 4
 **Phase 3 is complete and ready for review**, pending the user's playtest of the items under "Implemented but not manually tested". The damage path already has the server shape:
@@ -210,8 +213,68 @@ From Git Bash in the project root (`G=/c/Tools/Godot/4.7.2/Godot_v4.7.2-stable_w
 - The server calls `Player.resolve_shot` with received requests, and `DamageSystem.apply_shot` with the results.
 - Health and alive state are what will be replicated.
 
-Planner decisions requested:
-1. **Spawn protection:** add a short invulnerability window after respawn, or leave it to the match phase (Phase 10)?
-2. **Hazard tag in the kill feed:** keep `[hazard]`, or show no weapon brackets for environment kills?
+Planner decisions (answered in the Phase 3.1 closeout):
+1. **Spawn protection:** deferred; revisit in Phase 6.
+2. **Environment kills in the kill feed:** no weapon brackets, `Environment eliminated You`.
 
 Phase 4 is **not started**.
+
+---
+
+## Phase 3.1 closeout
+
+Planner-authorised closeout of three items: one commit per task, with `run_all` green after each. Phase 4 is **not started**.
+
+**Planner decisions recorded**
+- **Spawn protection:** deferred; revisit in Phase 6 (multiplayer combat). There is still no invulnerability window after respawn.
+- **Environment kills in the kill feed:** `Environment eliminated You`, with no weapon brackets and no `[hazard]` tag. Weapon kills keep `You [rifle] Dummy 2` and `(HS)`.
+
+### Task 1: inputs held across death and respawn
+- **Before (confirmed by the new test):** a trigger held through death fired the AUTO rifle on the first live tick. A held crouch key, or a crouch toggled before death, crouched again at once. A source that re-sends held actions every tick also jumped, reloaded and switched right after respawn.
+- **Rule now:** after respawn, fire, jump, reload, weapon switch and crouch do nothing until the intent shows each one released, and then a new press works. Movement, run, aim and look pass through; aim is still off at respawn.
+- **Where:** `RespawnInputGate` (`scripts/player/components/`) filters the intent inside the authoritative tick, so a future server applies the same rule whatever a client sends. `Player.reset_for_respawn` arms it. `IntentSource.reset_held_state()` (a no-op base) lets the local source clear its crouch toggle and block fire until the button is released.
+- **Tests (AUTOMATED):** new `test_respawn_input` (41 checks) runs in the real scene with a 0.2 s respawn. Actions are held in three groups that cannot mask each other, because a switch blocks fire and reload and crouch blocks jump: {fire, jump}, {reload, crouch}, {switch}. Each group is held through a death in two styles: pressed once while dead (like the keyboard's edges) and re-sent every tick. The test checks that nothing acts after respawn, that held movement and run still move the player, and that a fresh press acts. A unit check covers the local toggle reset.
+  - It was written first and failed on the old code (8 failures).
+  - Mutations: removing the gate gave 7 failures, and removing the local toggle reset gave 1.
+- **Honest note:** in the pressed-while-dead style, jump, reload and switch already behaved correctly, because the keyboard edge is used up while dead. The rule matters for fire, for crouch, and for any source that keeps sending a held action.
+- **Choice:** hold-to-crouch is gated as well, not only the toggle state. A player who respawns while still holding Ctrl stands until Ctrl is pressed again.
+- **Test tooling:** `ScriptedIntentSource.keep_edges`, and `run_all.gd -- --only=<substring>` to run a subset.
+
+### Task 2: kill feed format for environment kills
+`KillFeed.format_line` returns `<attacker> eliminated <victim>` when the event has no weapon. `test_kill_feed` checks the real damage-volume line `Environment eliminated You` (AUTOMATED). Architecture §12 is updated.
+
+### Task 3: `player.gd` under the size guideline
+- **Result:** `player.gd` went from 207 lines (212 after task 1) to **158**, with no behaviour change.
+- **New `PlayerSimulation`** (73 lines) owns crouch, movement, locomotion, weapons and the input gate, and handles:
+  - the alive and dead tick order (`step`);
+  - the simulation half of the respawn reset (`reset`);
+  - dead-shooter rejection (`resolve_shot`);
+  - the movement-config checks (`create`).
+- **Smaller moves:**
+  - `PlayerLife.create()` (the missing-config error);
+  - `WeaponVisual.tracer_start()` and `follow()`;
+  - `PlayerIntent.reset_to_look()`;
+  - `LookInput.face()`.
+- **API:** the API visible to other scripts and tests is unchanged. Only the helper methods above were added.
+- **Checks:** the full suite passed unchanged (AUTOMATED). A 70 s windowed `perf_probe --combat` ran at 30.0 FPS with 18 dummy and 2 player eliminations and 0 errors or warnings (RUN). It had one isolated 109 ms frame, against a worst of 45 ms in the 130 s run in §10. The average stayed at 33.37 ms per frame. That frame is not investigated further.
+- The test files were not split in this pass, as instructed.
+
+### Results
+| Item | Label | Result |
+|---|---|---|
+| Suite | AUTOMATED | **18/18 files, 398 checks** (was 17 / 357): `test_respawn_input` adds 41 |
+| Held inputs after respawn | AUTOMATED | See task 1; written first and mutation-checked |
+| Environment kill line | AUTOMATED | `Environment eliminated You` from a real volume elimination |
+| `player.gd` size | AUTOMATED (suite unchanged) + RUN | 158 lines; windowed combat run clean |
+| Windows build | RUN | Re-exported; `build/OperationFrontline.exe --quit-after 300` exits 0, with only the known ANGLE notice |
+| Held inputs and the new feed line, by hand | MANUAL (user) | Not yet: manual route steps 6 and 8 |
+
+### Commits
+```
+2e09bb8 Phase 3.1 task 1: held inputs must be released after respawn
+b60515c Phase 3.1 task 2: environment kills read "Environment eliminated You"
+6ba7455 Phase 3.1 task 3: player.gd under the size guideline (212 -> 158 lines)
+(this)  Phase 3.1 closeout: handoff, build
+```
+
+Waiting for the planner. Phase 4 is **not started**.
