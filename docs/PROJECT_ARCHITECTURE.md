@@ -1,6 +1,6 @@
 # Operation Frontline — Project Architecture
 
-Status: Phase 3 (health, damage, elimination) in progress. Godot 4.7.2, GDScript, Compatibility renderer.
+Status: Phase 3 (health, damage, elimination) complete, awaiting planner approval. Godot 4.7.2, GDScript, Compatibility renderer.
 
 ## 1. Folder structure
 
@@ -9,20 +9,27 @@ res://
   assets/materials/            shared flat-colour StandardMaterial3D resources
   scenes/main/main.tscn        entry scene: GameManager + World + spawner + UI
   scenes/player/player.tscn    player (CharacterBody3D) incl. local-only control nodes
-  scenes/environment/          test_level.tscn (blockout of LevelBlock nodes), shooting_target.tscn
-  scenes/ui/                   hud.tscn (crosshair, AmmoHud), debug_overlay.tscn
+  scenes/environment/          test_level.tscn (blockout), fixtures: shooting_target.tscn, training_dummy.tscn
+  scenes/ui/                   hud.tscn (crosshair, ammo, health, flash, hit marker, message, kill feed),
+                               debug_overlay.tscn
   scripts/core/                DebugLog (gated debug output)
   scripts/input/               InputActions, IntentSource, LocalInputSource, LookInput, MouseCaptureController
   scripts/player/              Player, PlayerIntent, LocomotionState, MovementMath,
                                PlayerMovementConfig, CameraConfig, CameraRig, WeaponVisual
-  scripts/player/components/   PlayerMovement, PlayerCrouch, LocomotionStateMachine, PlayerWeapons
+  scripts/player/components/   PlayerMovement, PlayerCrouch, LocomotionStateMachine, PlayerWeapons, PlayerLife
   scripts/weapons/             WeaponDefinition, WeaponInventory, WeaponController, WeaponEvent, SpreadMath,
                                ShotRequest, ShotValidator, ShotResolver, ShotResult
   scripts/effects/             ShotEffects (tracer/impact pools), ShotEffectsConfig
+  scripts/combat/              HealthConfig, HitZone, HitZoneMath, HealthState, DamageEvent, Damageable,
+                               DamageSystem, RespawnController
   scripts/game/                GameManager, PlayerSpawner
-  scripts/ui/                  DebugOverlay
-  scripts/utilities/           LevelBlock (@tool blockout box), LookMath
-  resources/configuration/     player_movement_config.tres, camera_config.tres
+  scripts/ui/                  DebugOverlay, Hud (root), AmmoHud, HealthHud, DamageFlash, HitMarker,
+                               CombatMessage, KillFeed, CombatHudConfig
+  scripts/utilities/           LevelBlock (@tool blockout box), LookMath; test fixtures (not players):
+                               ShootingTarget, TrainingDummy, DamageVolume
+  resources/configuration/     player_movement_config, camera_config, shot_effects_config, health_config,
+                               combat_hud_config (.tres)
+  resources/weapons/           rifle.tres, pistol.tres (WeaponDefinition)
   tests/                       headless test runner and tests (no addons)
   docs/                        this file, roadmap, phase handoffs
 ```
@@ -30,7 +37,7 @@ res://
 Deviations from the planned layout, with reasons:
 - `scripts/ui/` added: the debug overlay needs a script and does not belong in player or game code.
 - `resources/player/` not created: nothing goes there yet (rule: no empty folders).
-- `scripts/combat/` (named in the roadmap for Phase 2) not created: all Phase 2 logic is weapon logic and lives in `scripts/weapons/`. `scripts/effects/` holds client-only shot presentation.
+- `scripts/combat/` was named in the roadmap for Phase 2 but created in Phase 3: Phase 2 logic was all weapon logic (`scripts/weapons/`), and combat proper (health, damage) arrived in Phase 3. `scripts/effects/` holds client-only shot presentation.
 - Future folders (`networking/`, `audio/`, ...) are created by the phase that needs them; see the roadmap.
 - `.gitignore` does not ignore `*.import`: Godot 4 recommends committing `.import` (and `.uid`) files. There are no imported assets yet.
 
@@ -127,7 +134,7 @@ Phase 1 implements no networking. The design leaves these seams:
 | System (phase) | Where it plugs in |
 |---|---|
 | Weapons/shooting (2) | Done: see §11. |
-| Health/damage (3) | `HealthComponent` (RefCounted) on Player. Damage is applied at `GameManager._dispatch_hit()` (the shot-result dispatch point) from `ShotResult.damage`. `landed(impact_speed)` can feed fall damage. Damage is applied only by authority. |
+| Health/damage (3) | Done: see §12. `landed(impact_speed)` can feed fall damage. Damage is applied only by authority. |
 | Networking (4) | `NetworkIntentSource` (an IntentSource), the server calling `simulate()`, state snapshots to clients, and spawning through `PlayerSpawner`. The tick rate is decided here (see §9). |
 | Teams/matchmaking (5) | `team_id` beside `peer_id`. GameManager grows into match/session management. |
 | Environment (7) | New level scenes with a `PlayerSpawn` (or team spawn sets), plus a per-zone draw-call budget. |
@@ -174,7 +181,7 @@ movement → locomotion state → weapons (`PlayerWeapons.step`). Weapons run la
 1. **Timers.** A reload or switch timer counts down and completes when it reaches 0 (with a 1e-4 s epsilon for float error). A completed reload moves `min(magazine_size − in_mag, reserve)` from reserve into the magazine **at completion**. A completed switch makes the pending slot current and clears the cooldown.
 2. **Switch request** (`requested_weapon_slot ≥ 0`). Ignored if the slot is empty, already current (and not switching), or already pending. Otherwise it cancels a running reload (no ammo change) and starts `SWITCHING` for `switch_time`. Per-slot ammo persists.
 3. **Reload request.** Only from `READY`/`COOLDOWN`. Rejected silently if the magazine is full or the reserve is 0. Otherwise `RELOADING` for `reload_time`.
-4. **Fire.** A fresh press is `wants_fire && !fire_held_last_tick`. SEMI needs a fresh press; AUTO fires while held. Firing is blocked in `RELOADING`/`SWITCHING`. With an empty magazine, a fire attempt emits `DRY_FIRE` once per press, and, when the definition's `auto_reload_on_dry_fire` is on (default, Phase 2.1), also starts a reload in the same tick through the normal reload request (so it is a no-op with reserve 0, and a switch cancels it like any reload). Otherwise, if `cooldown ≤ ε`, one round is consumed, `cooldown += 60 / RPM` (**accumulated, not reset**), `shot_index` increments, and `FIRED` is emitted. The cooldown then advances by `delta` **after** the fire check, so a 3-tick interval fires on ticks 0, 3, 6…. The fractional remainder carries over only while the weapon is actively firing or waiting on its cooldown, which keeps the average exact for non-integer intervals (700 RPM gives 117 shots in 10 s). When fire is released or blocked (reload, switch, empty), it is clamped to ≥ 0, so no burst credit is ever banked. A SEMI press during cooldown is dropped (no input buffering).
+4. **Fire.** A fresh press is `wants_fire && !fire_held_last_tick`. SEMI needs a fresh press; AUTO fires while held. Firing is blocked in `RELOADING`/`SWITCHING`. With an empty magazine, a fire attempt emits `DRY_FIRE` once per press (a shot ends the empty spell, so a held trigger that empties a later magazine dry-fires and auto-reloads again; fixed in Phase 3C), and, when the definition's `auto_reload_on_dry_fire` is on (default, Phase 2.1), also starts a reload in the same tick through the normal reload request (so it is a no-op with reserve 0, and a switch cancels it like any reload). Otherwise, if `cooldown ≤ ε`, one round is consumed, `cooldown += 60 / RPM` (**accumulated, not reset**), `shot_index` increments, and `FIRED` is emitted. The cooldown then advances by `delta` **after** the fire check, so a 3-tick interval fires on ticks 0, 3, 6…. The fractional remainder carries over only while the weapon is actively firing or waiting on its cooldown, which keeps the average exact for non-integer intervals (700 RPM gives 117 shots in 10 s). When fire is released or blocked (reload, switch, empty), it is clamped to ≥ 0, so no burst credit is ever banked. A SEMI press during cooldown is dropped (no input buffering).
 5. **Cap.** At most one shot per simulation step, which means at most 1800 RPM at 30 Hz. `WeaponDefinition.get_validation_errors()` flags faster weapons as unsupported.
 6. **Locomotion.** Firing and reloading are allowed in every locomotion state, aiming or not. This is a deliberate Phase 2 decision; any "no fire while sprinting" rule would be added here, never in movement. Movement is not affected by firing.
 7. **Spread input.** `spread = (aim_spread if aiming else hip_spread) + (moving_bonus if horizontal speed > moving_spread_speed_threshold)`. It is computed from simulation state (intent aim flag and body velocity), never from the camera.
@@ -221,7 +228,7 @@ Per shot, a few small RefCounted objects are created (`WeaponEvent`, `ShotReques
 - `DamageSystem.ENVIRONMENT_ID = −1`, with the display name "Environment", is the attacker for hazards.
 
 ### Player while dead
-- **Simulation:** `Player.simulate()` replaces the intent with a neutral one (keeping the look angles), zeroes horizontal velocity and runs only the movement step, so gravity keeps the body grounded. Weapons are not stepped, so nothing fires, reloads or switches. Locomotion resolves from physics: **IDLE** once grounded (FALLING until then).
+- **Simulation:** `Player.simulate()` replaces the intent with a neutral one (keeping the look angles), zeroes horizontal velocity and runs only the movement step (`PlayerMovement.step_dead`), so gravity keeps the body grounded. The stance at death is kept: a crouched body stays crouched until respawn. Weapons are not stepped, so nothing fires, reloads or switches. Locomotion resolves from physics: **IDLE** once grounded (FALLING until then).
 - **Not hittable:** the body's `collision_layer` is cleared while dead, so shot rays and the damage volume pass through and stop detecting it. The collision mask stays, so the body still rests on the world. `Damageable` also ignores damage to the dead, as a second line of defence. The layer is restored on respawn.
 - **Dead shooter:** `Player.resolve_shot()` rejects requests with `ShotResult.reject_reason = shooter_dead`. That is the entry point a server will call with remote requests.
 - **Camera and mouse:** the camera stays at the death position (no spectating). Mouse capture and Escape keep working.

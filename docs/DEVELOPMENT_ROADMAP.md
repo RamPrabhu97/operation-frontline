@@ -5,8 +5,8 @@ Planning items only. Each phase starts only after the planner approves the previ
 | # | Phase | Scope (one line) | Main systems added |
 |---|---|---|---|
 | 1 | Project foundation and player controller **(done)** | Project setup, intent pipeline, movement, camera, states, tests. | Player, intent sources, movement/crouch/state components, camera rig, test level |
-| 2 | Weapon system and shooting mechanics **(done, awaiting approval)** | Hitscan weapons behind server-authority-ready interfaces (projectiles deferred). | `scripts/weapons/`, `scripts/effects/`, weapon configs, fire/reload intents, ammo state |
-| 3 | Health, damage and elimination **(in progress)** | Damage model, hit zones, elimination, respawn, combat HUD and a **basic kill feed** (addendum C). | `scripts/combat/` (HealthState, Damageable, DamageSystem, RespawnController), combat HUD, kill feed; fall damage via `landed` stays unused |
+| 2 | Weapon system and shooting mechanics **(done)** | Hitscan weapons behind server-authority-ready interfaces (projectiles deferred). | `scripts/weapons/`, `scripts/effects/`, weapon configs, fire/reload intents, ammo state |
+| 3 | Health, damage and elimination **(done, awaiting approval)** | Damage model, hit zones, elimination, respawn, combat HUD and a **basic kill feed** (addendum C). | `scripts/combat/` (HealthState, Damageable, DamageSystem, RespawnController), combat HUD, kill feed; fall damage via `landed` stays unused |
 | 4 | Multiplayer networking foundation | Godot high-level multiplayer/ENet, dedicated-server capable; **tick rate decided here**. | `scripts/networking/`, NetworkIntentSource, server simulation, snapshots, prediction/reconciliation |
 | 5 | Team creation, joining and matchmaking | Lobby, team assignment by server, join flow. | Team manager, lobby UI, session config |
 | 6 | Multiplayer combat and synchronisation | Server-authoritative hits, lag compensation, replicated combat state. | Hit validation, rewind, replicated health/ammo |
@@ -22,3 +22,4 @@ Planning items only. Each phase starts only after the planner approves the previ
 - Phases 2 and 3 must be designed so their logic can move server-side without rewrites: pure rule functions, intent-driven inputs, state changed only inside `Player.simulate()`-style authoritative ticks.
 - The simulation step is 30 Hz (Phase 1). Phase 4 picks the network tick with that in mind.
 - Phase 2 status (2026-11-15): complete incl. the 2.1 closeout, see docs/PHASE_2_HANDOFF.md. Phase 3 hooks into `GameManager._dispatch_hit()` using `ShotResult.damage`. Phase 6 replaces the local `Player.resolve_shot()` call with server-side resolution plus lag compensation; requests already carry `shot_index` and the aim ray.
+- Phase 3 status (2026-11-17): complete incl. addendum C (basic kill feed), see docs/PHASE_3_HANDOFF.md. Phase 4 feeds `Player.simulate` from a NetworkIntentSource; Phase 6 moves `DamageSystem.apply_shot` behind server-validated hits and replicates health and the alive flag.
