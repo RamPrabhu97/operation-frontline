@@ -120,14 +120,18 @@ func _test_fire_in_states() -> void:
 ## Phase 3 rules 11-12 (replaces the Phase 2 "no damage code at all" scan):
 ## health changes only inside scripts/combat/; damage is applied (apply_shot /
 ## apply_flat) only from GameManager (the shot dispatch) and the DamageVolume
-## fixture; no networking code exists yet.
+## fixture. Phase 4 update (was "no networking code yet"): the multiplayer API
+## is used only inside scripts/networking/, and no RPCs exist anywhere (binary
+## messages only, architecture §13.1).
 func _test_no_health_logic() -> void:
 	const COMBAT_DIR: String = "res://scripts/combat/"
 	var mutation: RegEx = RegEx.create_from_string(
 			"apply_damage\\s*\\(|\\bcurrent\\s*[-+]?=[^=]|\\bhealth\\w*\\s*[-+]?=[^=]|\\.alive\\s*=[^=]")
 	var application: RegEx = RegEx.create_from_string("\\bapply_(shot|flat)\\s*\\(")
 	var networking: RegEx = RegEx.create_from_string(
-			"@rpc|\\brpc(_id)?\\s*\\(|MultiplayerAPI|MultiplayerPeer|\\bmultiplayer\\.")
+			"MultiplayerAPI|MultiplayerPeer|SceneMultiplayer|\\bmultiplayer\\.")
+	var rpc: RegEx = RegEx.create_from_string("@rpc|\\brpc(_id)?\\s*\\(")
+	var rpcs: PackedStringArray = []
 	var mutators: PackedStringArray = []
 	var appliers: PackedStringArray = []
 	var net: PackedStringArray = []
@@ -138,11 +142,14 @@ func _test_no_health_logic() -> void:
 				mutators.append(path.get_file())
 			if application.search(source) != null and path.get_file() not in ["game_manager.gd", "damage_volume.gd"]:
 				appliers.append(path.get_file())
-		if networking.search(source) != null:
+		if networking.search(source) != null and not path.begins_with("res://scripts/networking/"):
 			net.append(path.get_file())
+		if rpc.search(source) != null:
+			rpcs.append(path.get_file())
 	check(mutators.is_empty(), "health is changed only inside scripts/combat/ %s" % [mutators])
 	check(appliers.is_empty(), "damage applied only from game_manager.gd / damage_volume.gd %s" % [appliers])
-	check(net.is_empty(), "no networking code yet %s" % [net])
+	check(net.is_empty(), "multiplayer API used only in scripts/networking/ %s" % [net])
+	check(rpcs.is_empty(), "no RPCs anywhere (binary messages only) %s" % [rpcs])
 
 
 func _scripts(dir_path: String) -> PackedStringArray:

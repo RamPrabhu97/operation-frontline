@@ -48,6 +48,13 @@ func force_stand() -> void:
 	_apply_height(_config.standing_height)
 
 
+## State restore: crouched or standing capsule, unconditionally.
+func set_crouched(value: bool) -> void:
+	if value != is_crouched:
+		is_crouched = value
+		_apply_height(_config.crouch_height if value else _config.standing_height)
+
+
 func current_height() -> float:
 	return _shape.height
 

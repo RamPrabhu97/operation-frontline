@@ -47,3 +47,16 @@ func reset() -> void:
 	if is_aiming:
 		is_aiming = false
 		aiming_changed.emit(false)
+
+
+func save_state(sim_state: PlayerSimState) -> void:
+	sim_state.locomotion = state
+	sim_state.aiming = is_aiming
+	sim_state.last_airborne_vertical_velocity = _last_airborne_vertical_velocity
+
+
+## State restore (prediction replay): sets the fields without emitting signals.
+func load_state(sim_state: PlayerSimState) -> void:
+	state = sim_state.locomotion
+	is_aiming = sim_state.aiming
+	_last_airborne_vertical_velocity = sim_state.last_airborne_vertical_velocity

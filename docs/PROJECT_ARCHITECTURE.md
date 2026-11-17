@@ -1,6 +1,6 @@
 # Operation Frontline — Project Architecture
 
-Status: Phase 3 (health, damage, elimination) complete, awaiting planner approval. Godot 4.7.2, GDScript, Compatibility renderer.
+Status: Phase 4 (multiplayer networking foundation) in progress; Phases 1–3.1 accepted. Godot 4.7.2, GDScript, Compatibility renderer.
 
 ## 1. Folder structure
 
@@ -38,7 +38,7 @@ Deviations from the planned layout, with reasons:
 - `scripts/ui/` added: the debug overlay needs a script and does not belong in player or game code.
 - `resources/player/` not created: nothing goes there yet (rule: no empty folders).
 - `scripts/combat/` was named in the roadmap for Phase 2 but created in Phase 3: Phase 2 logic was all weapon logic (`scripts/weapons/`), and combat proper (health, damage) arrived in Phase 3. `scripts/effects/` holds client-only shot presentation.
-- Future folders (`networking/`, `audio/`, ...) are created by the phase that needs them; see the roadmap.
+- Future folders (`audio/`, ...) are created by the phase that needs them; see the roadmap. `scripts/networking/` and `tools/bot/` arrived in Phase 4 (§13).
 - `.gitignore` does not ignore `*.import`: Godot 4 recommends committing `.import` (and `.uid`) files. There are no imported assets yet.
 
 ## 2. Component responsibilities
@@ -252,3 +252,98 @@ All pieces use `ColorRect`/`Label` with shared styles, and none allocates per ev
 - **Hit marker:** an X at the crosshair for 0.15 s when a local player's shot damages an entity. White for a hit, red for a head hit, yellow for an elimination. Driven by `DamageEvent`, never by the shot result.
 - **Elimination message:** "ELIMINATED" plus a respawn countdown while the local player is dead (read-only from `RespawnController`), and a brief "TARGET DOWN" when the local player eliminates something.
 - **Kill feed (basic; addendum C):** top-right, newest at the bottom, at most 5 entries, each shown for 5 s. Format `<attacker> [<weapon>] <victim>`, with an `(HS)` marker for headshots. Kills without a weapon (environment) read `<attacker> eliminated <victim>`, e.g. `Environment eliminated You` (Phase 3.1). Names come from `DamageEvent`; the local player shows as "You". Five labels are created once, and lifetimes advance through `advance(delta)`. Driven only by `entity_eliminated`.
+
+## 13. Networking (Phase 4)
+
+Written before the Phase 4 code, as the plan requires. Code lives in `scripts/networking/`, the bot test tool in `tools/bot/` (exported, so the release build can run bots; `tests/` is not exported).
+
+### 13.1 Principles
+1. **Server authority.** The server owns every player's state. Clients send **intents only**: never positions, velocities, states or hits. The server's `Player.simulate()` result is the truth. There is no message type a client could use to send a position; anything a client sends that is not `Hello`, `IntentPacket` or `Ping` is dropped and counted.
+2. **Same simulation everywhere.** The server simulates with `Player.simulate()`; the client predicts its own player with the same call on the same scene. There are no network copies of movement code.
+3. **Deterministic simulation state.** `PlayerSimState` holds everything the tick depends on: position, facing yaw, velocity, the cached on-floor flag, crouch state, coyote timer, jump-used flag, locomotion state, aim flag, last airborne vertical speed, and the respawn input gate's flags. Each component saves and loads its own part (`save_state`/`load_state`), so nothing outside a component touches its fields. `PlayerSimState.capture()`/`apply()` round-trip exactly; tests replay the same intents from a restored state and compare.
+   - **On-floor.** `CharacterBody3D.is_on_floor()` has no setter, and both the tick and `move_and_slide()` read it. On `apply()` the body's flag is re-established: `apply_floor_snap()` when the state is grounded, or a tiny upward move with snapping off when it is airborne (a zero-length move does not refresh the flags). (A cache was tried and dropped, because a Phase 1 test refreshes the flag with an external `move_and_slide()`.)
+   - **Facing.** At the start of every tick the rotation is rebuilt from the yaw alone, so a tick depends on (yaw, position) and not on how the basis was last written.
+   - **Measured determinism.** `capture(apply(s))` is exact, and flags and velocities replay identically. Positions and yaw replay to within one float ulp (at most 1.2e-7 m or rad over the test route). Jolt's queries give last-bit differences depending on whether physics frames pass between ticks, which scripts cannot control. That is 4 orders of magnitude below the 1 mm correction epsilon; the test tolerance is 1e-5.
+   - **Players do not collide with each other** (`collision_mask = 1`, world only). A client's prediction therefore never depends on where other players are drawn.
+4. **Binary, explicit messages.** `NetMessages` and its codecs encode to `PackedByteArray` with explicit field widths and decode with bounds checks. A decode failure returns null ("invalid") and never asserts. No `Dictionary`, `Object` or `Variant` is sent; `SceneMultiplayer.allow_object_decoding` stays off; transport is `send_bytes` and `peer_packet`, with no RPCs and no node paths on the wire. `server_relay` is off, so clients cannot reach each other.
+5. **Validate everything from the network.** Packets above `max_packet_bytes` are dropped before decoding. Unknown or wrong-direction message ids are dropped. Decoded intents are bounded by construction (quantised integers, so always finite); the move vector is clamped to length 1 and pitch to the camera limits. Each client gets at most one simulated intent per server tick, the intent buffer is bounded, and a sequence too far ahead is invalid. Per-peer packet-rate limits drop the excess; repeated abuse disconnects the peer. Drops are counted in `NetStats`, and logging is rate-limited (at most one line per peer per second).
+6. **Presentation is client-only.** Camera, HUD, effects and the remote-player interpolation never feed the simulation.
+7. **Roles are explicit.** `NetRole.Role` is OFFLINE, SERVER (dedicated, no local player), CLIENT, or HOST (server plus a local player in one process). Gameplay code asks the role (`NetRole.is_authority()`, `has_local_player()`, `is_networked()`), never `multiplayer.is_server()`.
+
+### 13.2 Components
+| Component | Kind | Responsibility |
+|---|---|---|
+| `NetworkConfig` | Resource (`resources/configuration/network_config.tres`) | Port 7777, max players 20, protocol version, tick rate 30, snapshot divisor, interpolation delay, input buffer, prediction thresholds, rate limits, timeouts, simulator defaults (off). |
+| `NetRole` | static | The role enum and the three questions above. |
+| `NetMessages` | static, pure | Message ids, header, size limit, encode/decode for `Hello`, `Welcome`, `Reject`, `PlayerJoined`, `PlayerLeft`, `Ping`, `Pong`; dispatches `IntentPacket` to `NetIntentCodec` and `Snapshot` to `NetSnapshotCodec`. |
+| `NetIntentCodec` | static, pure | Intent quantisation (also used by the client before predicting, so both sides simulate identical values) and `IntentPacket` with the last N intents. |
+| `NetSnapshotCodec` | static, pure | `Snapshot`: server tick, the receiver's acknowledged sequence, the receiver's exact own state, then one compact record per player (versioned layout). |
+| `PlayerSimState` | data | Capture/apply of the full simulation state (13.1 item 3). |
+| `NetInputBuffer` | pure | The server's per-peer intent buffer and its rules (13.3). Preallocated ring, no per-tick allocation. |
+| `NetClock` | pure | RTT and server-tick offset from Ping/Pong (smoothed), and the snapshot arrival timeline used for interpolation. |
+| `NetStats` | data | RTT, snapshots/s, bytes in/out per second, corrections, dropped/invalid/rate-limited counts. Read by the debug overlay, the bot reports and the load test. |
+| `NetSession` | Node | Owns the ENet peer and its own `SceneMultiplayer` (assigned to its subtree, so tests can run a server and clients in one process). Host, join, close; the handshake; the peer table; rate limits; the client watchdog; signals `connected`, `disconnected(reason)`, `rejected(reason)`, `player_joined`, `player_left`, plus routed `intent_received` and `snapshot_received`. No gameplay. |
+| `NetworkConditionSimulator` | RefCounted | Debug only: delays (latency plus jitter) and drops outgoing unreliable packets, released on simulation ticks. It exists only when a `--sim-*` option is given, so it costs nothing when off. Reliable packets are delayed but never dropped (ENet would resend them). |
+| `ServerSimulation` | Node (server/host) | Join/leave through `PlayerSpawner`, one `NetInputBuffer` and one `NetworkIntentSource` per remote player, the tick counter, and snapshot building after all players have simulated (`process_physics_priority` +10). |
+| `NetworkIntentSource` | IntentSource | On the server, fills a remote player's intent from its buffer (one per tick). |
+| `NetClient` | Node (client) | Client counterpart of `ServerSimulation`: spawns the local player and remote proxies, sends one `IntentPacket` per tick, pings, routes snapshots to prediction and interpolation. |
+| `ClientPrediction` | RefCounted (client) | Ring of unacknowledged intents and predicted states; reconciliation by restore and replay; visual error smoothing (13.3). |
+| `RemotePlayerInterpolator` | RefCounted (client) | Per remote player: buffered snapshot samples drawn `interpolation_delay` in the past, limited extrapolation, a render time that never goes backwards. |
+| Main menu | `scenes/ui/main_menu.tscn` | Host, Join (IP and port), Play Offline, status text; parses `--server`, `--host`, `--connect=IP:PORT`, `--bot`. |
+| Bot client | `tools/bot/` | A real client (`NetSession` plus `NetClient`) whose local intent source is a scripted route. Headless, writes a report file. A test tool, not a player stand-in. |
+
+### 13.3 Timing and buffering decisions
+- **Network tick = physics tick = 30 Hz.** A client sends one `IntentPacket` per physics tick (intent sequence numbers start at 1). The server simulates exactly one intent per player per tick. Snapshots go out every `snapshot_divisor` ticks (default 1, 30 Hz; 2 gives 15 Hz on weak hosts).
+- **Redundancy.** Each `IntentPacket` carries the newest `intent_redundancy` (default 4) intents, so a lost packet is covered by the next one.
+- **Server input buffer** (`NetInputBuffer`, per peer):
+  - **Start.** It waits (simulating neutral ticks) until `input_buffer_ticks` (2) intents are buffered, then starts at the oldest.
+  - **Normal.** Each tick it consumes the intent with sequence `expected` and advances.
+  - **Missing.** It repeats the last intent with the one-tick actions (jump, reload, switch) cleared, for at most `max_repeat_ticks` (3) ticks. A repeat consumes that sequence: the real intent arriving later is discarded, and the client's reconciliation absorbs the difference.
+  - **Starved** (more than `max_repeat_ticks` missing). It applies a neutral intent (no movement or actions, look kept) and does not advance. It returns to the start state, so a client that stalled resumes cleanly.
+  - **Late or duplicate** (sequence below `expected`, or already buffered). Discarded; this is normal with redundancy, so it is counted separately and not as abuse.
+  - **Burst.** More than `input_buffer_max` (8) buffered: the oldest are dropped and `expected` jumps forward, bounding added latency.
+  - **Too far ahead** (more than 64 past `expected`). Invalid; counted.
+  - **Acknowledgement.** The acknowledged sequence is the last consumed (or repeated) one.
+- **Client prediction.**
+  - The local intent is quantised through `NetIntentCodec` and then simulated immediately with `Player.simulate()`. The intent and the resulting `PlayerSimState` are stored by sequence.
+  - On a snapshot, the receiver's exact server state for the acknowledged sequence is compared with the stored prediction. A position error above `correction_epsilon` (1 mm) or any flag mismatch triggers a correction: apply the server state, then replay all newer pending intents, with presentation signals suppressed during replay.
+  - The visual difference before and after is smoothed out (the `Visual` node is offset and the offset decays at `smoothing_rate`) when below `snap_threshold` (1 m), and snapped above it.
+- **Remote players** are not simulated on clients. Their physics process is off and physics interpolation is disabled on those nodes to avoid double smoothing. They are drawn at `render_tick = snapshot timeline − interpolation_delay_ticks` (3 ticks = 100 ms), interpolating position and yaw between the two surrounding samples. Discrete state (crouch, aim, locomotion) comes from the older sample. When snapshots are late, they extrapolate with the last velocity for at most `max_extrapolation_ticks`, then hold. The render tick never decreases.
+- **Clock.** Ping every `ping_interval` (0.5 s). The Pong carries the server tick, and `NetClock` smooths RTT and the server-tick offset (EMA). The interpolation timeline follows snapshot arrivals, also smoothed, so it does not depend on the RTT estimate.
+- **The local player keeps physics interpolation**, as in Phase 1.
+- **Timeouts.** A client with no packet from the server for `server_timeout` (5 s) disconnects and returns to the menu with "Server not responding". A connection that has not finished the handshake within `handshake_timeout` (5 s) is dropped by the server.
+
+### 13.4 Messages (binary, little-endian; byte 0 is the message id)
+| Message | Direction / channel | Fields |
+|---|---|---|
+| `Hello` | C→S reliable | u16 protocol version, u8 name length (≤ 16 bytes UTF-8), name |
+| `Welcome` | S→C reliable | i32 assigned peer id, u32 server tick, u8 tick rate, u8 snapshot divisor, u8 spawn slot, 3×f32 spawn position, f32 spawn yaw |
+| `Reject` | S→C reliable | u8 reason (1 version mismatch, 2 server full, 3 bad hello, 4 abuse), u16 server protocol version |
+| `PlayerJoined` | S→C reliable | i32 peer id, u8 spawn slot, u8 name length, name |
+| `PlayerLeft` | S→C reliable | i32 peer id |
+| `Ping` / `Pong` | C→S / S→C unreliable | u32 client time (ms); Pong adds u32 server tick |
+| `IntentPacket` | C→S unreliable | u32 newest sequence, u8 count (1..8), then count intents newest first, 8 bytes each |
+| `Snapshot` | S→C unreliable | u32 server tick, u32 acknowledged sequence, u8 record layout version, u8 has-own-state, own state (43 bytes), u8 record count, records (30 bytes each) |
+
+**Intent (8 bytes).** Move x and y as s8 (×127; step 0.0079, clamped to length 1 on decode). Flags u8 (run, crouch, jump, aim, fire, reload). Weapon slot s8. Yaw u16 over a full turn (step 0.0055°). Pitch s16 ×10⁻⁴ rad, clamped to the camera limits. The aim ray is not sent in Phase 4 (combat replication is Phase 6).
+
+**Own state (exact).** Position and velocity 6×f32, yaw f32, coyote timer f64, last airborne vertical speed f32, and flags u8 (on floor, crouched, jump used, aiming). Then u8 locomotion state and u8 input-gate bits. Godot's `Vector3` is single precision, so f32 is lossless for it; the timer is a double, so it is sent as f64.
+
+**Remote record (30 bytes, layout version 1).**
+- i32 peer id, then position 3×f32 (exact).
+- Yaw u16 and pitch s16, as in the intent.
+- Flags u8 (crouched, aiming, on floor) and u8 locomotion state.
+- Capsule height u16 in mm (error ≤ 0.5 mm).
+- Velocity 3×s16 at 0.01 m/s (error ≤ 0.005 m/s), used only for extrapolation.
+
+New fields go at the end under a new layout version. A 20-player snapshot is 655 bytes (12 header + 43 own state + 20 × 30), under the 1200-byte packet limit: about 19.7 KB/s per client at 30 Hz before transport overhead.
+
+### 13.5 Spawning and roles in the scene
+- **Offline** (the "Play Offline" button, and every Phase 1–3 test). `main.tscn` runs exactly as before: GameManager spawns peer 1 locally at `PlayerSpawn`, with no `NetSession`.
+- **Network session.** GameManager gets a role and creates the `NetSession` plus either `ServerSimulation` (SERVER, HOST) or `NetClient` (CLIENT).
+  - **Joins.** The server assigns the lowest free spawn slot (0–19). The spawn is marker `slot % 10` of the 10 `NetSpawns` markers, offset by 1.5 m for slots 10–19, so it is deterministic from the slot.
+  - **Spawning.** All players are created through `PlayerSpawner.spawn_player()`. On the server every player is simulated, and remote ones get a `NetworkIntentSource`. On a client, the player whose peer id matches its own is local (input, camera, prediction); the others are proxies with no simulation, input or camera, freed on `PlayerLeft`.
+- **Combat** is disabled in network sessions until Phase 6:
+  - `Player.set_combat_enabled(false)` skips the weapons step;
+  - the damage-volume fixture gets no damage system;
+  - the combat HUD is hidden, and an on-screen note says "Combat arrives in Phase 6".

@@ -5,6 +5,12 @@ extends RefCounted
 ## run, aim and look pass through. Applied inside the authoritative tick, so a
 ## server gets the same rule whatever the intent source sends.
 
+const BIT_FIRE: int = 1
+const BIT_JUMP: int = 2
+const BIT_RELOAD: int = 4
+const BIT_SWITCH: int = 8
+const BIT_CROUCH: int = 16
+
 var _fire: bool = false
 var _jump: bool = false
 var _reload: bool = false
@@ -50,3 +56,17 @@ func filter(intent: PlayerIntent) -> PlayerIntent:
 	if _crouch:
 		_filtered.wants_crouch = false
 	return _filtered
+
+
+## The gated actions as a bit mask (PlayerSimState.gate_bits).
+func get_bits() -> int:
+	return (BIT_FIRE if _fire else 0) | (BIT_JUMP if _jump else 0) | (BIT_RELOAD if _reload else 0) \
+			| (BIT_SWITCH if _switch else 0) | (BIT_CROUCH if _crouch else 0)
+
+
+func set_bits(bits: int) -> void:
+	_fire = bits & BIT_FIRE != 0
+	_jump = bits & BIT_JUMP != 0
+	_reload = bits & BIT_RELOAD != 0
+	_switch = bits & BIT_SWITCH != 0
+	_crouch = bits & BIT_CROUCH != 0

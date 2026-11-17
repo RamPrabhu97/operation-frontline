@@ -22,6 +22,10 @@ const TESTS: Array[String] = [
 	"res://tests/test_respawn.gd",
 	"res://tests/test_respawn_input.gd",
 	"res://tests/test_kill_feed.gd",
+	"res://tests/test_net_sim_state.gd",
+	"res://tests/test_net_messages.gd",
+	"res://tests/test_net_snapshot.gd",
+	"res://tests/test_net_buffer_clock.gd",
 ]
 
 
@@ -59,7 +63,12 @@ func _run_all() -> void:
 		if not only.is_empty() and not path.contains(only):
 			continue
 		total += 1
-		var test: RefCounted = (load(path) as GDScript).new()
+		var script: GDScript = load(path) as GDScript
+		if script == null or not script.can_instantiate():
+			failed += 1
+			print("FAIL  %s (script failed to load)" % path.get_file())
+			continue
+		var test: RefCounted = script.new()
 		await test.run(self)
 		var failures: PackedStringArray = test.get("failures")
 		if failures.is_empty():

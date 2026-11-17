@@ -111,6 +111,15 @@ func resolve_shot(request: ShotRequest) -> ShotResult:
 	return _sim.resolve_shot(request, is_alive())
 
 
+## Simulation state for prediction and determinism tests (see PlayerSimState).
+func capture_sim_state(state: PlayerSimState) -> void:
+	_sim.save_state(state)
+
+
+func apply_sim_state(state: PlayerSimState) -> void:
+	_sim.load_state(state)
+
+
 ## True when the player has no health set up (cannot die) or is alive.
 func is_alive() -> bool:
 	return _life == null or _life.is_alive()

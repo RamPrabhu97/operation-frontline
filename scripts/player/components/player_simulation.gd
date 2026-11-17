@@ -41,12 +41,12 @@ static func create(body: CharacterBody3D, shape_node: CollisionShape3D, visual: 
 func step(intent: PlayerIntent, delta: float, alive: bool) -> void:
 	if not alive:
 		movement.step_dead(delta)
-		locomotion.update(_body.is_on_floor(), _body.velocity, crouch.is_crouched, false, false,
+		locomotion.update(movement.is_on_floor(), _body.velocity, crouch.is_crouched, false, false,
 				_config.idle_speed_threshold)
 		return
 	var tick_intent: PlayerIntent = _input_gate.filter(intent)
 	movement.step(tick_intent, delta)
-	locomotion.update(_body.is_on_floor(), _body.velocity, crouch.is_crouched,
+	locomotion.update(movement.is_on_floor(), _body.velocity, crouch.is_crouched,
 			tick_intent.wants_run, tick_intent.wants_aim, _config.idle_speed_threshold)
 	if weapons != null:
 		weapons.step(tick_intent, delta, crouch.current_height())
@@ -71,3 +71,31 @@ func reset(spawn_transform: Transform3D) -> void:
 	if weapons != null:
 		weapons.inventory.reset()
 	_input_gate.arm()
+
+
+func save_state(state: PlayerSimState) -> void:
+	state.position = _body.global_position
+	state.yaw = _body.rotation.y
+	state.velocity = _body.velocity
+	state.crouched = crouch.is_crouched
+	movement.save_state(state)
+	locomotion.save_state(state)
+	state.gate_bits = _input_gate.get_bits()
+
+
+## Restores a captured state exactly. The body is placed first (the floor sync
+## needs it), and position, rotation and velocity are set again last, so the
+## rotation comes from the yaw alone (as at the start of every tick).
+func load_state(state: PlayerSimState) -> void:
+	_place(state)
+	crouch.set_crouched(state.crouched)
+	movement.load_state(state)
+	locomotion.load_state(state)
+	_input_gate.set_bits(state.gate_bits)
+	_place(state)
+
+
+func _place(state: PlayerSimState) -> void:
+	_body.global_position = state.position
+	_body.rotation = Vector3(0.0, state.yaw, 0.0)
+	_body.velocity = state.velocity

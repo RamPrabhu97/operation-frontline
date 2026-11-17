@@ -49,7 +49,40 @@ func reset() -> void:
 	_jump_used = false
 
 
+func is_on_floor() -> bool:
+	return _body.is_on_floor()
+
+
+func save_state(state: PlayerSimState) -> void:
+	state.on_floor = _body.is_on_floor()
+	state.time_since_grounded = _time_since_grounded
+	state.jump_used = _jump_used
+
+
+## Loads the timers, then sets the body's on-floor flag (no setter exists): a
+## floor snap when grounded, a tiny upward move without snapping when airborne.
+## Body transform and velocity must already be applied; they are restored after.
+func load_state(state: PlayerSimState) -> void:
+	_time_since_grounded = state.time_since_grounded
+	_jump_used = state.jump_used
+	var transform: Transform3D = _body.global_transform
+	var velocity: Vector3 = _body.velocity
+	if state.on_floor and not _body.is_on_floor():
+		_body.apply_floor_snap()
+	elif not state.on_floor and _body.is_on_floor():
+		var snap: float = _body.floor_snap_length
+		_body.floor_snap_length = 0.0
+		_body.velocity = Vector3.UP * 0.01 # a zero move would not refresh the flags
+		_body.move_and_slide()
+		_body.floor_snap_length = snap
+	_body.global_transform = transform
+	_body.velocity = velocity
+
+
 func step(intent: PlayerIntent, delta: float) -> void:
+	# Rebuild the rotation from the yaw alone, so a tick depends only on
+	# (yaw, position): a restored PlayerSimState then reproduces it exactly.
+	_body.rotation = Vector3(0.0, _body.rotation.y, 0.0)
 	var grounded: bool = _body.is_on_floor()
 	if grounded:
 		_time_since_grounded = 0.0
