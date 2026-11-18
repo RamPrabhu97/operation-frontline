@@ -104,6 +104,18 @@ func _test_intents() -> void:
 	check(exact, "decoded intents equal the client's quantise() result exactly (client predicts with these)")
 	check(worst.x <= 0.012 and worst.y <= PI / 65536.0 + 1e-9 and worst.z <= 0.5 / NetIntentCodec.PITCH_SCALE + 1e-9,
 			"quantisation within bounds: move <= 0.012, yaw <= 4.8e-5 rad, pitch <= 5e-5 rad (worst %s)" % str(worst))
+	# The client sends its already-quantised intent: quantising again (on encode) must not change it.
+	var drift: int = 0
+	var once: PlayerIntent = PlayerIntent.new()
+	var twice: PlayerIntent = PlayerIntent.new()
+	for step: int in 3600:
+		once.move = Vector2.from_angle(step * TAU / 3600.0) * (1.0 if step % 2 == 0 else 0.97)
+		once.look_yaw = step * 0.0123
+		NetIntentCodec.quantize(once, PITCH_MIN, PITCH_MAX)
+		twice.copy_from(once)
+		NetIntentCodec.quantize(twice, PITCH_MIN, PITCH_MAX)
+		drift += 0 if twice.move == once.move and twice.look_yaw == once.look_yaw else 1
+	check(drift == 0, "quantize() is idempotent over 3600 move directions (%d drifted)" % drift)
 	var huge: PackedByteArray = NetIntentCodec.encode(3, intents, 4) # newest_seq 3 < count 4: seq 0 would exist
 	check(not NetIntentCodec.decode(huge, packet, PITCH_MIN, PITCH_MAX), "IntentPacket with sequence numbers below 1 is invalid")
 

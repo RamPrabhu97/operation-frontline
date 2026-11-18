@@ -31,6 +31,13 @@ extends Resource
 ## Missing intent: the last one is repeated at most this many ticks, then neutral.
 @export var max_repeat_ticks: int = 3
 
+
+## The longest gap (ms) between a clients intents that the server absorbs
+## without starving: the buffered ticks plus the repeated ones. A process that
+## stalls longer than this (NetStats.stalls) causes neutral ticks and corrections.
+func absorbable_gap_ms() -> float:
+	return (input_buffer_ticks + max_repeat_ticks) * 1000.0 / tick_rate
+
 @export_group("Client")
 ## Remote players are drawn this many ticks behind the snapshot timeline.
 @export var interpolation_delay_ticks: float = 3.0

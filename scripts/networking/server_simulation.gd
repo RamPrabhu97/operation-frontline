@@ -130,6 +130,7 @@ func _fill_record(record: NetSnapshotCodec.PlayerRecord, peer_id: int, player: P
 ## every tick's applied intent (NetworkIntentSource.trace).
 func report() -> PackedStringArray:
 	var lines: PackedStringArray = _departed.duplicate()
+	lines.append("stats %s" % _session.stats.summary())
 	for peer_id: int in _entries:
 		lines.append_array(_report_lines(peer_id, _entries[peer_id]))
 	return lines

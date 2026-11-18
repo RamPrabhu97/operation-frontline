@@ -32,6 +32,10 @@ func start(game: GameManager, options: NetLaunchOptions) -> void:
 	session.config = config
 	add_child(session)
 	session.disconnected.connect(_end)
+	if options.wants_simulator():
+		session.simulator = NetworkConditionSimulator.new(options.sim_latency_ms, options.sim_jitter_ms,
+				options.sim_loss_percent)
+		print("[net] DEBUG network condition simulator on outgoing packets: %s" % session.simulator.describe())
 	var error: Error
 	if NetRole.is_authority(options.role):
 		server_simulation = ServerSimulation.new()

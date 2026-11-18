@@ -27,6 +27,8 @@ var local_peer_id: int = 0
 var server_tick: int = 0
 ## Server: Callable(slot: int) -> Transform3D for the Welcome's spawn info.
 var spawn_provider: Callable
+## Debug only (--sim-* options): delays and drops this process's outgoing packets.
+var simulator: NetworkConditionSimulator
 ## Session seconds, advanced by physics ticks (limits, timeouts).
 var session_time: float = 0.0
 ## Server only.
@@ -83,6 +85,19 @@ func send_to(peer_id: int, bytes: PackedByteArray, reliable: bool) -> void:
 	if _closed or _peer == null or _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
 	stats.on_sent(bytes.size())
+	if simulator != null:
+		simulator.queue(bytes, peer_id, reliable, session_time)
+	else:
+		transmit(bytes, peer_id, reliable)
+
+
+## Puts bytes on the wire now (the simulator calls this when a packet is due).
+func transmit(bytes: PackedByteArray, peer_id: int, reliable: bool) -> void:
+	# Delayed (simulated) packets may outlive their peer.
+	if simulator != null and _mp != null and not _mp.get_peers().has(peer_id):
+		return
+	if _closed or _peer == null or _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
 	_mp.send_bytes(bytes, peer_id, MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable
 			else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE, CHANNEL_RELIABLE if reliable else CHANNEL_UNRELIABLE)
 
@@ -144,7 +159,11 @@ func _register() -> void:
 
 func _physics_process(delta: float) -> void:
 	session_time += delta
+	stats.on_tick(config.absorbable_gap_ms())
 	stats.advance(delta)
+	if simulator != null:
+		simulator.flush(self, session_time)
+		stats.simulated_drops = simulator.dropped
 	if server != null:
 		server.upkeep()
 	else:

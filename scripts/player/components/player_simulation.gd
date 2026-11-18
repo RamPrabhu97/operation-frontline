@@ -109,3 +109,12 @@ func show_state(crouched: bool, aiming: bool, locomotion_state: LocomotionState.
 	crouch.set_crouched(crouched)
 	locomotion.state = locomotion_state
 	locomotion.is_aiming = aiming
+
+
+## Prediction replay: the components' signals (jumped, landed, state and aim
+## changes, weapon events) are blocked so presentation does not see re-runs.
+func set_signals_blocked(blocked: bool) -> void:
+	movement.set_block_signals(blocked)
+	locomotion.set_block_signals(blocked)
+	if weapons != null:
+		weapons.set_block_signals(blocked)

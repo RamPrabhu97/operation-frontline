@@ -4,16 +4,21 @@ extends Node
 ## remote proxies (on PlayerJoined), sends one IntentPacket per tick with the
 ## newest intents (process_physics_priority -10: before the players tick),
 ## pings, and routes snapshots: remote records to their interpolators, the own
-## state to the local player. Phase 4B: the local player shows the server state.
+## state to ClientPrediction. The local player is predicted: it simulates its
+## own quantised intent at once; reconciliation runs at the start of the next
+## physics tick (never in the idle frame where packets arrive).
 
 var local_player: Player
 var clock: NetClock
+var prediction: ClientPrediction
 
 var _session: NetSession
 var _game: GameManager
 var _config: NetworkConfig
 var _source: IntentSource
 var _proxies: Dictionary = {}
+## peer id -> last drawn position of players who left (for the bot report).
+var _departed: Dictionary = {}
 var _seq: int = 0
 var _history: Array[PlayerIntent] = []
 var _snapshot: NetSnapshotCodec.Snapshot = NetSnapshotCodec.Snapshot.new()
@@ -22,6 +27,9 @@ var _ping_elapsed: float = 0.0
 var _pitch_min: float
 var _pitch_max: float
 var _bot_source: IntentSource
+## Newest own state received and the sequence it acknowledges (0 = none pending).
+var _pending_state: PlayerSimState = PlayerSimState.new()
+var _pending_ack: int = 0
 
 
 ## bot_source replaces the keyboard/mouse input of the local player (bot test tool).
@@ -55,8 +63,8 @@ func _on_connected(welcome: NetMessages.Welcome) -> void:
 	if _bot_source != null:
 		local_player.add_child(_bot_source)
 		_source = _bot_source
-	local_player.set_intent_source(null) # this node fills and sends the intent
-	local_player.simulation_enabled = false # 4B: shows the server's state
+	local_player.set_intent_source(null) # this node fills (and sends) the intent first
+	prediction = ClientPrediction.new(local_player, _config)
 	set_physics_process(true)
 	set_process(true)
 
@@ -74,11 +82,16 @@ func _on_player_joined(peer_id: int, slot: int, player_name: String) -> void:
 func _on_player_left(peer_id: int) -> void:
 	var interpolator: RemotePlayerInterpolator = _proxies.get(peer_id)
 	if interpolator != null:
+		_departed[peer_id] = interpolator.player.global_position
 		interpolator.player.queue_free()
 		_proxies.erase(peer_id)
 
 
 func _physics_process(delta: float) -> void:
+	if _pending_ack > 0:
+		prediction.reconcile(_pending_ack, _pending_state)
+		_session.stats.corrections = prediction.corrections
+		_pending_ack = 0
 	var intent: PlayerIntent = local_player.intent
 	_source.fill_intent(intent)
 	NetIntentCodec.quantize(intent, _pitch_min, _pitch_max)
@@ -86,6 +99,7 @@ func _physics_process(delta: float) -> void:
 	var oldest: PlayerIntent = _history.pop_back()
 	oldest.copy_from(intent)
 	_history.push_front(oldest)
+	prediction.record_intent(_seq, intent) # the player simulates it right after this node
 	_session.send_to_server(NetIntentCodec.encode(_seq, _history, mini(_seq, _history.size())), false)
 	_ping_elapsed += delta
 	if _ping_elapsed >= _config.ping_interval:
@@ -93,7 +107,9 @@ func _physics_process(delta: float) -> void:
 		_session.send_to_server(NetMessages.encode_ping(Time.get_ticks_msec() & 0xFFFFFFFF), false)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if prediction != null:
+		prediction.decay(delta)
 	if not clock.has_timeline():
 		return
 	var render: float = clock.timeline_tick(_now()) - _config.interpolation_delay_ticks
@@ -108,19 +124,14 @@ func _on_snapshot(bytes: PackedByteArray) -> void:
 	clock.on_snapshot(_snapshot.server_tick, _now())
 	var newest: bool = _snapshot.server_tick > _newest_snapshot_tick
 	_newest_snapshot_tick = maxi(_newest_snapshot_tick, _snapshot.server_tick)
-	if newest and _snapshot.has_own and local_player != null:
-		_apply_own(_snapshot)
+	if newest and _snapshot.has_own and _snapshot.ack_seq > 0:
+		_pending_state.copy_from(_snapshot.own)
+		_pending_ack = _snapshot.ack_seq
 	for i: int in _snapshot.record_count:
 		var record: NetSnapshotCodec.PlayerRecord = _snapshot.records[i]
 		var interpolator: RemotePlayerInterpolator = _proxies.get(record.peer_id)
 		if interpolator != null:
 			interpolator.push(_snapshot.server_tick, record)
-
-
-func _apply_own(snapshot: NetSnapshotCodec.Snapshot) -> void:
-	var own: PlayerSimState = snapshot.own
-	local_player.show_network_state(own.position, own.yaw, own.crouched, own.aiming, own.locomotion)
-	local_player.velocity = own.velocity
 
 
 func _on_pong(pong: NetMessages.Pong) -> void:
@@ -144,5 +155,12 @@ func report() -> PackedStringArray:
 	for peer_id: int in _proxies:
 		var q: Vector3 = (_proxies[peer_id] as RemotePlayerInterpolator).player.global_position
 		lines.append("seen %d %s %s %s" % [peer_id, String.num(q.x, 4), String.num(q.y, 4), String.num(q.z, 4)])
+	for peer_id: int in _departed: # left before this report; finite routes end standing still
+		var d: Vector3 = _departed[peer_id]
+		lines.append("seen %d %s %s %s left" % [peer_id, String.num(d.x, 4), String.num(d.y, 4), String.num(d.z, 4)])
 	lines.append("stats %s snapshots_total=%d" % [_session.stats.summary(), _session.stats.snapshots_total])
+	if prediction != null:
+		lines.append("prediction corrections %d snaps %d compared %d max_error %s replayed %d pending %d" % [
+			prediction.corrections, prediction.snaps, prediction.compared, String.num(prediction.max_error, 5),
+			prediction.replayed_ticks, prediction.pending()])
 	return lines

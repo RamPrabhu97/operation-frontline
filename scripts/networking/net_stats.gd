@@ -14,6 +14,11 @@ var snapshots_total: int = 0
 var bytes_in_total: int = 0
 var bytes_out_total: int = 0
 var simulated_drops: int = 0
+## Wall-clock gaps between session ticks. A stall (the OS gave the cores to
+## something else) makes a process send and simulate in a burst afterwards.
+var worst_tick_gap_ms: float = 0.0
+var stalls: int = 0
+var _last_tick_usec: int = 0
 
 var _window: float = 0.0
 var _snapshots_window: int = 0
@@ -36,6 +41,16 @@ func on_snapshot() -> void:
 	_snapshots_window += 1
 
 
+## Once per session tick; a gap above stall_ms counts as a stall.
+func on_tick(stall_ms: float) -> void:
+	var now: int = Time.get_ticks_usec()
+	if _last_tick_usec > 0:
+		var gap: float = (now - _last_tick_usec) / 1000.0
+		worst_tick_gap_ms = maxf(worst_tick_gap_ms, gap)
+		stalls += 1 if gap > stall_ms else 0
+	_last_tick_usec = now
+
+
 func advance(delta: float) -> void:
 	_window += delta
 	if _window < 1.0:
@@ -50,6 +65,6 @@ func advance(delta: float) -> void:
 
 
 func summary() -> String:
-	return "rtt=%.0fms snaps/s=%.1f in=%.1fKB/s out=%.1fKB/s corrections=%d invalid=%d limited=%d" % [
+	return "rtt=%.0fms snaps/s=%.1f in=%.1fKB/s out=%.1fKB/s corrections=%d invalid=%d limited=%d stalls=%d worst_gap=%.0fms" % [
 		rtt_ms, snapshots_per_second, bytes_in_per_second / 1024.0, bytes_out_per_second / 1024.0,
-		corrections, invalid_packets, rate_limited_packets]
+		corrections, invalid_packets, rate_limited_packets, stalls, worst_tick_gap_ms]

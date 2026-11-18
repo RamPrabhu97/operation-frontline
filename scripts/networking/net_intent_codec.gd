@@ -57,7 +57,8 @@ static func decode(bytes: PackedByteArray, out: IntentPacket, pitch_min: float, 
 
 ## Applies exactly the wire rounding to `intent` in place.
 static func quantize(intent: PlayerIntent, pitch_min: float, pitch_max: float) -> void:
-	intent.move = _move_from(_move_q(intent.move.x), _move_q(intent.move.y))
+	var q: Vector2i = _move_wire(intent.move)
+	intent.move = _move_from(q.x, q.y)
 	intent.look_yaw = yaw_from_wire(yaw_to_wire(intent.look_yaw))
 	intent.look_pitch = clampf(pitch_to_wire(intent.look_pitch) / PITCH_SCALE, pitch_min, pitch_max)
 	intent.requested_weapon_slot = clampi(intent.requested_weapon_slot, -1, MAX_SLOT)
@@ -67,7 +68,8 @@ static func _write_intent(w: NetWriter, intent: PlayerIntent) -> void:
 	var flags: int = (FLAG_RUN if intent.wants_run else 0) | (FLAG_CROUCH if intent.wants_crouch else 0) \
 			| (FLAG_JUMP if intent.wants_jump else 0) | (FLAG_AIM if intent.wants_aim else 0) \
 			| (FLAG_FIRE if intent.wants_fire else 0) | (FLAG_RELOAD if intent.wants_reload else 0)
-	w.s8(_move_q(intent.move.x)).s8(_move_q(intent.move.y)).u8(flags) \
+	var q: Vector2i = _move_wire(intent.move)
+	w.s8(q.x).s8(q.y).u8(flags) \
 			.s8(clampi(intent.requested_weapon_slot, -1, MAX_SLOT)) \
 			.u16(yaw_to_wire(intent.look_yaw)).s16(pitch_to_wire(intent.look_pitch))
 
@@ -92,6 +94,18 @@ static func _read_intent(r: NetReader, out: PlayerIntent, pitch_min: float, pitc
 	out.look_yaw = yaw_from_wire(yaw)
 	out.look_pitch = clampf(pitch / PITCH_SCALE, pitch_min, pitch_max)
 	return true
+
+
+## The wire integers for a move vector, kept inside length 127 on the integer
+## grid (truncated toward zero), so decoding never renormalises a valid client
+## value and quantize() is idempotent: client prediction and server agree.
+static func _move_wire(move: Vector2) -> Vector2i:
+	var q: Vector2i = Vector2i(_move_q(move.x), _move_q(move.y))
+	var len_sq: int = q.x * q.x + q.y * q.y
+	if len_sq <= 127 * 127:
+		return q
+	var scale: float = MOVE_SCALE / sqrt(float(len_sq))
+	return Vector2i(int(q.x * scale), int(q.y * scale))
 
 
 static func _move_q(value: float) -> int:

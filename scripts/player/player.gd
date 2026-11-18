@@ -141,6 +141,16 @@ func apply_sim_state(state: PlayerSimState) -> void:
 	_sim.load_state(state)
 
 
+## Prediction replay: presentation signals are blocked while true.
+func set_presentation_muted(muted: bool) -> void:
+	_sim.set_signals_blocked(muted)
+
+
+## Hides a prediction correction: the visual is drawn offset from the body.
+func set_visual_offset(offset: Vector3) -> void:
+	_visual.position = offset
+
+
 ## True when the player has no health set up (cannot die) or is alive.
 func is_alive() -> bool:
 	return _life == null or _life.is_alive()
