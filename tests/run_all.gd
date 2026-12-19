@@ -32,6 +32,7 @@ const TESTS: Array[String] = [
 	"res://tests/test_net_launch.gd",
 	"res://tests/test_net_prediction.gd",
 	"res://tests/test_net_conditions.gd",
+	"res://tests/test_net_churn.gd",
 ]
 
 

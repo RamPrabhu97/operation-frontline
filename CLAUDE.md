@@ -5,8 +5,8 @@ Original third-person tactical military shooter. Two teams (3–10 players each,
 defend their own HQ while infiltrating and destroying the enemy's. Win by destroying
 the enemy HQ (primary) or on match score. Real human multiplayer, server-authoritative.
 Built in phases; a planner reviews each handoff. **Never start the next phase without approval.**
-Current phase: **3 + 3.1 closeout (health, damage, elimination) complete, awaiting planner approval**. Read
-docs/DEVELOPMENT_STANDARDS.md, then docs/PHASE_3_HANDOFF.md (earlier: PHASE_2 and PHASE_1 handoffs).
+Current phase: **4 (multiplayer networking foundation) complete, awaiting planner approval**. Read
+docs/DEVELOPMENT_STANDARDS.md, then docs/PHASE_4_HANDOFF.md and docs/NETWORK_TEST_GUIDE.md (earlier: PHASE_3, 2, 1 handoffs).
 
 ## Development standards (summary; full text in docs/DEVELOPMENT_STANDARDS.md)
 1. Gameplay over graphics: capsules and cubes are fine; every feature must actually work.
@@ -37,8 +37,13 @@ with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw
 - Shots: WeaponController decides if a shot happens, ShotResolver what it hit (physics step only).
 - Damage: one DamageSystem (owned by GameManager) is the only path; health changes only in
   scripts/combat/ (scan test). Respawn/HUD/feed timing is simulation-driven (step/advance), no Timers.
-- Server-authority ready: `Player.simulate(intent, delta)` is the one tick entry point;
-  `PlayerSpawner.spawn_player()` is the one spawn path; `peer_id`/`is_local` on Player.
+- Server authority (Phase 4, docs/PROJECT_ARCHITECTURE.md §13): `Player.simulate(intent, delta)` is the one tick
+  entry point on server and predicting client; clients send quantised intents only (`NetIntentCodec`), the server
+  sends binary snapshots; roles via `NetRole`, never `multiplayer.is_server()`; no RPCs, no Variant/Object decoding.
+  `PlayerSpawner.spawn_player()` is the one spawn path; `peer_id`/`is_local` on Player. Combat is off in network
+  sessions until Phase 6 (`Player.set_combat_enabled`).
+- Windows throttles windowless processes at Normal priority: headless servers/bots must run High/AboveNormal
+  (bat files, `tests/process_priority.gd`, `tools/load_test.ps1`; §13.5).
 - Action names only via `InputActions` constants; bindings live in project.godot.
 - All tunables in `resources/configuration/*.tres`. No magic numbers in unrelated scripts.
 - Static typing everywhere, `class_name` on reusable scripts, scripts < ~200 lines,
@@ -51,6 +56,8 @@ with shared flat materials, static box collision only. Budget: 30 FPS, <150 draw
 - `scripts/player` Player, intent, configs, math, camera rig, weapon visual · `scripts/player/components` simulation (tick order), movement, crouch, state machine, weapons, life, respawn input gate
 - `scripts/weapons` weapon definition/inventory/controller, spread, shot request/validator/resolver/result · `scripts/effects` tracer/impact pools
 - `scripts/combat` HealthConfig, HitZone(Math), HealthState, DamageEvent, Damageable, DamageSystem, RespawnController
+- `scripts/networking` config, role, codecs, session/endpoints, server simulation, client, prediction, interpolation, clock, stats, simulator, perf sampler, launch options
+- `tools/bot` bot routes and intent source (test tool) · `tools/load_test.ps1` load test · `build/*.bat` server/client/bot launchers (tracked; the rest of `build/` is ignored)
 - `scripts/game` GameManager, PlayerSpawner · `scripts/ui` debug overlay, HUD root, ammo/health HUD, damage flash, hit marker, combat message, kill feed
 - `scripts/utilities` LevelBlock, LookMath; test fixtures (not players): ShootingTarget, TrainingDummy, DamageVolume
 - `resources/configuration` config .tres · `resources/weapons` rifle/pistol .tres · `assets/materials` shared materials
@@ -64,6 +71,8 @@ $G --headless --path . --script res://tests/run_all.gd       # all tests; exit c
 tests/repeat_suite.sh 30 [parallel]                          # suite N times, logs in tests/logs/
 $G --path .                                                  # play
 $G --path . -e                                               # editor
+$G --headless --path . -- --server                            # dedicated server (also --host, --connect=IP:PORT, --bot --script=ROUTE)
+powershell -File tools/load_test.ps1 -Bots 10 [-Windowed]     # load test (server + N bots), results printed and in tests/logs/load/
 $G --path . --script res://tests/perf_probe.gd -- --seconds=130 --combat # perf probe (or --fire; add --uncapped)
 $G --headless --path . --export-release "Windows Desktop" build/OperationFrontline.exe
 ```

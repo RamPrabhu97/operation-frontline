@@ -59,6 +59,10 @@ func absorbable_gap_ms() -> float:
 @export var abuse_strikes_to_kick: int = 5
 @export var max_name_bytes: int = 16
 
+@export_group("Timed test runs")
+## Seconds skipped by NetPerfSampler (level load, joins) before sampling.
+@export var perf_warmup_seconds: float = 3.0
+
 
 ## Returns human-readable problems; empty when the config is usable.
 func get_validation_errors() -> PackedStringArray:

@@ -20,6 +20,7 @@ var launch: NetLaunchOptions
 var _game: GameManager
 var _elapsed: float = 0.0
 var _shots_taken: int = 0
+var _perf: NetPerfSampler
 
 
 func start(game: GameManager, options: NetLaunchOptions) -> void:
@@ -57,11 +58,15 @@ func start(game: GameManager, options: NetLaunchOptions) -> void:
 		return
 	print("[net] %s started (port %d)" % [NetRole.display_name(session.role), options.port])
 	game.on_network_started(session)
+	if options.run_seconds > 0.0:
+		_perf = NetPerfSampler.new(config.tick_rate,
+				options.warmup_seconds if options.warmup_seconds >= 0.0 else config.perf_warmup_seconds)
 	set_physics_process(options.run_seconds > 0.0)
 
 
 func _physics_process(delta: float) -> void:
 	_elapsed += delta
+	_perf.sample(delta)
 	if not launch.screenshot_path.is_empty() and _elapsed >= launch.run_seconds * (_shots_taken + 1) / 2.0:
 		_shots_taken += 1
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [launch.screenshot_path, _shots_taken])
@@ -76,6 +81,8 @@ func _write_report() -> void:
 	if launch.report_path.is_empty():
 		return
 	var lines: PackedStringArray = server_simulation.report() if server_simulation != null else client.report()
+	if _perf != null:
+		lines.append(_perf.report_line())
 	var file: FileAccess = FileAccess.open(launch.report_path, FileAccess.WRITE)
 	if file == null:
 		push_error("NetworkGame: cannot write report %s" % launch.report_path)

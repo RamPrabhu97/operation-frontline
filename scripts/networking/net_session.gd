@@ -158,6 +158,7 @@ func _register() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var start: int = Time.get_ticks_usec()
 	session_time += delta
 	stats.on_tick(config.absorbable_gap_ms())
 	stats.advance(delta)
@@ -168,11 +169,14 @@ func _physics_process(delta: float) -> void:
 		server.upkeep()
 	else:
 		client.upkeep()
+	stats.add_work(Time.get_ticks_usec() - start)
 
 
 func _on_packet(peer_id: int, bytes: PackedByteArray) -> void:
+	var start: int = Time.get_ticks_usec()
 	stats.on_received(bytes.size())
 	if server != null:
 		server.receive(peer_id, bytes)
 	else:
 		client.receive(bytes)
+	stats.add_work(Time.get_ticks_usec() - start)

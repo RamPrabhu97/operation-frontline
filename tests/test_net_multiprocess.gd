@@ -9,6 +9,7 @@ extends "res://tests/test_case.gd"
 ## - each bot saw the other (from its report) where the server says it is, and
 ##   its own player shows the server's state.
 
+const ProcessPriority = preload("res://tests/process_priority.gd")
 const PORT: int = 27931
 const ROUTES: Dictionary = {"BotA": "square", "BotB": "runner"}
 const TOLERANCE: float = 0.001
@@ -25,10 +26,12 @@ func run(tree: SceneTree) -> void:
 	for file: String in DirAccess.get_files_at(_dir):
 		DirAccess.remove_absolute(_dir.path_join(file))
 	var pids: Array[int] = [_spawn(["--server", "--port=%d" % PORT, "--seconds=17", "--report=" + _path("server")])]
+	ProcessPriority.raise([pids[0]], [])
 	await _frames(75) # let the server start listening
 	for bot: String in ROUTES:
 		pids.append(_spawn(["--bot", "--connect=127.0.0.1:%d" % PORT, "--script=" + ROUTES[bot],
 				"--name=" + bot, "--seconds=12", "--report=" + _path(bot)]))
+	ProcessPriority.raise([], pids.slice(1))
 	for i: int in 30 * 45:
 		if pids.all(func(pid: int) -> bool: return not OS.is_process_running(pid)):
 			break

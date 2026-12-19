@@ -18,6 +18,7 @@ extends "res://tests/test_case.gd"
 ## and once the finite route ends standing still, the predicted player rests
 ## exactly where the server has it (reconciliation converges).
 
+const ProcessPriority = preload("res://tests/process_priority.gd")
 const PORT: int = 27961
 const BOT: String = "LagRunner"
 const SIM: Array[String] = ["--sim-latency=100", "--sim-jitter=30", "--sim-loss=5"]
@@ -71,9 +72,11 @@ func _run_session() -> void:
 			"--name=" + BOT, "--seconds=12", "--report=" + _path(BOT)]
 	bot_args.append_array(SIM)
 	var pids: Array[int] = [_spawn(server_args)]
+	ProcessPriority.raise([pids[0]], [])
 	for i: int in 75: # let the server start listening
 		await _tree.physics_frame
 	pids.append(_spawn(bot_args))
+	ProcessPriority.raise([], [pids[1]])
 	for i: int in 30 * 40:
 		if pids.all(func(pid: int) -> bool: return not OS.is_process_running(pid)):
 			break

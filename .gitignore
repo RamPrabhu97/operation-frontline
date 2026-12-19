@@ -3,7 +3,8 @@
 /android/
 
 # Builds and exports
-build/
+build/*
+!build/*.bat
 export/
 
 # Misc

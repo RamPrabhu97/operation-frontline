@@ -88,6 +88,7 @@ func _on_player_left(peer_id: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var start: int = Time.get_ticks_usec()
 	if _pending_ack > 0:
 		prediction.reconcile(_pending_ack, _pending_state)
 		_session.stats.corrections = prediction.corrections
@@ -105,16 +106,18 @@ func _physics_process(delta: float) -> void:
 	if _ping_elapsed >= _config.ping_interval:
 		_ping_elapsed = 0.0
 		_session.send_to_server(NetMessages.encode_ping(Time.get_ticks_msec() & 0xFFFFFFFF), false)
+	_session.stats.add_work(Time.get_ticks_usec() - start)
 
 
 func _process(delta: float) -> void:
+	var start: int = Time.get_ticks_usec()
 	if prediction != null:
 		prediction.decay(delta)
-	if not clock.has_timeline():
-		return
-	var render: float = clock.timeline_tick(_now()) - _config.interpolation_delay_ticks
-	for interpolator: RemotePlayerInterpolator in _proxies.values():
-		interpolator.update(render)
+	if clock.has_timeline():
+		var render: float = clock.timeline_tick(_now()) - _config.interpolation_delay_ticks
+		for interpolator: RemotePlayerInterpolator in _proxies.values():
+			interpolator.update(render)
+	_session.stats.add_work(Time.get_ticks_usec() - start)
 
 
 func _on_snapshot(bytes: PackedByteArray) -> void:

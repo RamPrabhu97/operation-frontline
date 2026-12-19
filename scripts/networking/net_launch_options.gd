@@ -6,6 +6,7 @@ extends RefCounted
 ##   --port=N  --name=TEXT
 ##   --bot --script=ROUTE                      a bot client (tools/bot, test tool)
 ##   --seconds=N  --report=PATH                timed test runs and their report
+##   --warmup=N                                timed runs: seconds before perf sampling (default: config)
 ##   --screenshot=PATH                         windowed test runs: PATH_1.png at half time, PATH_2.png at the end
 ##   --sim-latency=MS --sim-jitter=MS --sim-loss=PERCENT   (debug simulator)
 
@@ -18,6 +19,8 @@ var bot_route: String = ""
 ## > 0: quit after this many seconds (writing the report first).
 var run_seconds: float = 0.0
 var report_path: String = ""
+## >= 0: overrides NetworkConfig.perf_warmup_seconds for this run.
+var warmup_seconds: float = -1.0
 var screenshot_path: String = ""
 var sim_latency_ms: int = 0
 var sim_jitter_ms: int = 0
@@ -47,6 +50,7 @@ static func from_args(args: PackedStringArray, default_port: int) -> NetLaunchOp
 			"--script": options.bot_route = value
 			"--seconds": options.run_seconds = maxf(value.to_float(), 0.0)
 			"--report": options.report_path = value
+			"--warmup": options.warmup_seconds = maxf(value.to_float(), 0.0)
 			"--screenshot": options.screenshot_path = value
 			"--sim-latency": options.sim_latency_ms = _int_arg(options, "--sim-latency", value, 0, 2000)
 			"--sim-jitter": options.sim_jitter_ms = _int_arg(options, "--sim-jitter", value, 0, 1000)

@@ -281,7 +281,8 @@ Written before the Phase 4 code, as the plan requires. Code lives in `scripts/ne
 | `PlayerSimState` | data | Capture/apply of the full simulation state (13.1 item 3). |
 | `NetInputBuffer` | pure | The server's per-peer intent buffer and its rules (13.3). Preallocated ring, no per-tick allocation. |
 | `NetClock` | pure | RTT and server-tick offset from Ping/Pong (smoothed), and the snapshot arrival timeline used for interpolation. |
-| `NetStats` | data | RTT, snapshots/s, bytes in/out per second, corrections, dropped/invalid/rate-limited counts. Read by the debug overlay, the bot reports and the load test. |
+| `NetStats` | data | RTT, snapshots/s, bytes in/out per second (current and session average), corrections, dropped/invalid/rate-limited counts, **stalls** (wall-clock gaps between session ticks longer than `NetworkConfig.absorbable_gap_ms()`, 167 ms) and the worst gap, and the networking work time per tick. Read by the debug overlay, the bot reports and the load test. |
+| `NetPerfSampler` | RefCounted (timed runs only) | Per tick after a warm-up (`--warmup` or `perf_warmup_seconds`): physics-step time (avg, worst, overruns of the 33.3 ms budget), FPS, draw calls, static memory (debug builds only), object count. One `perf` report line. |
 | `NetSession` | Node | Owns the ENet peer and its own `SceneMultiplayer` (assigned to its subtree, so tests can run a server and clients in one process). Host, join, close; the handshake; the peer table; rate limits; the client watchdog; signals `connected`, `disconnected(reason)`, `rejected(reason)`, `player_joined`, `player_left`, plus routed `intent_received` and `snapshot_received`. No gameplay. |
 | `NetServerEndpoint` / `NetClientEndpoint` | RefCounted | The server and client halves of `NetSession` (kept apart for size): server receive with limits, the Hello handshake, kicks, handshake timeouts and join/leave announcements; client Hello, Welcome, routing and the watchdog. Session teardown is deferred, because closing inside a `SceneMultiplayer` signal frees the API mid-poll and crashes Godot (found in 4B). |
 | `NetPeerTable` | pure | Pending handshakes, slots and names, and per-peer packet-rate and invalid-packet strikes. |
@@ -343,7 +344,13 @@ Written before the Phase 4 code, as the plan requires. Code lives in `scripts/ne
 
 New fields go at the end under a new layout version. A 20-player snapshot is 655 bytes (12 header + 43 own state + 20 × 30), under the 1200-byte packet limit: about 19.7 KB/s per client at 30 Hz before transport overhead.
 
-### 13.5 Spawning and roles in the scene
+### 13.5 Process priority on Windows (found in 4C/4D)
+Windows 11 throttles windowless programs that run at Normal priority. An empty headless server measured a 13 ms physics step at Normal, 3 ms at AboveNormal and 1.4 ms at High, and stalled for 100 to 370 ms at Normal. A stall longer than the input buffer plus repeats (167 ms) starves the servers buffers and causes corrections and snaps.
+- **Users.** `build/start_server.bat` starts the dedicated server with `start /b /high`. A server uses about 8 to 26 % of one core here, so High is safe. `build/start_bots.bat` starts bots at AboveNormal. Windowed clients are foreground programs and are not throttled.
+- **Tests and tools.** Multi-process tests raise their spawned servers to High and bots to AboveNormal (`tests/process_priority.gd`, one PowerShell call). `tools/load_test.ps1` does the same and runs itself at High so its sampling is not starved.
+- Godot has no process-priority API, so this lives in the launchers. A host (server plus windowed player) needs nothing.
+
+### 13.6 Spawning and roles in the scene
 - **Offline** (the "Play Offline" button, and every Phase 1–3 test). `main.tscn` runs exactly as before: GameManager spawns peer 1 locally at `PlayerSpawn`, with no `NetSession`.
 - **Network session.** The main menu sets `GameManager.launch`; GameManager then adds a `NetworkGame`, which creates the `NetSession` plus either `ServerSimulation` (SERVER, HOST) or `NetClient` (CLIENT). Remote players get a floating name tag (`Label3D`).
   - **Joins.** The server assigns the lowest free spawn slot (0–19). The spawn is marker `slot % 10` of the 10 `NetSpawns` markers, offset by 1.5 m for slots 10–19, so it is deterministic from the slot.
